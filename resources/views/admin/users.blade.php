@@ -1,0 +1,99 @@
+@extends('layouts.app')
+
+@section('title', 'Kelola User')
+@section('page_title', 'Kelola User')
+@section('page_subtitle', 'Manajemen akun Administrator dan Pegawai SIAP-AK1')
+
+@section('content')
+<div x-data="{ modalOpen: false, isEdit: false, form: { id: null, nama: '', jabatan: '', status: 2, username: '', password: '' }, openAdd() { this.isEdit = false; this.form = { id: null, nama: '', jabatan: '', status: 2, username: '', password: '' }; this.modalOpen = true; }, openEdit(item) { this.isEdit = true; this.form = { id: item.id, nama: item.nama, jabatan: item.jabatan || '', status: item.status, username: item.username, password: '' }; this.modalOpen = true; } }" class="space-y-5">
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
+        <form method="GET" class="flex gap-2 w-full sm:w-80">
+            <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama atau username..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none">
+            <button type="submit" class="rounded-xl bg-slate-900 text-white px-4 py-2 text-sm font-semibold cursor-pointer">Cari</button>
+        </form>
+        <button type="button" @click="openAdd()" class="rounded-xl bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 text-sm font-semibold cursor-pointer">+ Tambah User</button>
+    </div>
+
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+        <table class="w-full text-sm text-left">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                    <th class="px-4 py-3 w-12 text-center">No</th>
+                    <th class="px-4 py-3">Nama Lengkap</th>
+                    <th class="px-4 py-3">Username</th>
+                    <th class="px-4 py-3">Jabatan</th>
+                    <th class="px-4 py-3 text-center">Hak Akses</th>
+                    <th class="px-4 py-3 text-center w-36">Aksi</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @foreach ($users as $i => $u)
+                    <tr class="hover:bg-slate-50/70">
+                        <td class="px-4 py-3 text-center text-slate-500">{{ $users->firstItem() + $i }}</td>
+                        <td class="px-4 py-3 font-semibold text-slate-900">{{ $u->nama }}</td>
+                        <td class="px-4 py-3 font-mono text-xs text-slate-700">{{ $u->username }}</td>
+                        <td class="px-4 py-3 text-slate-600">{{ $u->jabatan ?: '-' }}</td>
+                        <td class="px-4 py-3 text-center">
+                            <span class="inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold {{ $u->isAdmin() ? 'bg-blue-50 text-blue-700' : 'bg-slate-100 text-slate-700' }}">
+                                {{ $u->roleLabel() }}
+                            </span>
+                        </td>
+                        <td class="px-4 py-3 text-center">
+                            <div class="inline-flex gap-1.5">
+                                <button type="button" @click="openEdit(@js(['id' => $u->id, 'nama' => $u->nama, 'jabatan' => $u->jabatan, 'status' => $u->status->value, 'username' => $u->username]))" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 cursor-pointer">Edit</button>
+                                @if ($u->id !== auth()->id())
+                                    <form method="POST" action="{{ route('users.destroy', $u) }}" onsubmit="return confirm('Hapus user ini?')">
+                                        @csrf @method('DELETE')
+                                        <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 cursor-pointer">Hapus</button>
+                                    </form>
+                                @endif
+                            </div>
+                        </td>
+                    </tr>
+                @endforeach
+            </tbody>
+        </table>
+        @if ($users->hasPages()) <div class="px-4 py-3 border-t border-slate-100">{{ $users->links() }}</div> @endif
+    </div>
+
+    <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div @click.away="modalOpen = false" class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
+                <h3 class="text-sm font-bold text-slate-900" x-text="isEdit ? 'Edit User' : 'Tambah User'"></h3>
+                <button type="button" @click="modalOpen = false" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">&times;</button>
+            </div>
+            <form method="POST" :action="isEdit ? `{{ url('/admin/users') }}/${form.id}` : '{{ route('users.store') }}'" class="p-5 space-y-4">
+                @csrf
+                <template x-if="isEdit"><input type="hidden" name="_method" value="PUT"></template>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
+                    <input type="text" name="nama" x-model="form.nama" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Jabatan</label>
+                    <input type="text" name="jabatan" x-model="form.jabatan" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hak Akses *</label>
+                    <select name="status" x-model="form.status" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                        <option value="1">Administrator</option>
+                        <option value="2">Pegawai</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Username *</label>
+                    <input type="text" name="username" x-model="form.username" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1" x-text="isEdit ? 'Password Baru (Kosongkan jika tidak diubah)' : 'Password * (Min. 6 karakter)'"></label>
+                    <input type="password" name="password" x-model="form.password" :required="!isEdit" minlength="6" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" @click="modalOpen = false" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 cursor-pointer">Batal</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl bg-blue-600 text-white text-sm font-semibold cursor-pointer">Simpan</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endsection
