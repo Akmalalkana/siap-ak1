@@ -87,8 +87,8 @@ class LaporanController extends Controller
         if ($filters['jenis'] === 'tanggal' && $filters['tgl_awal'] !== '' && $filters['tgl_akhir'] !== '') {
             $labelPeriode = strtoupper(
                 Pekerja::formatTanggalIndo(Carbon::parse($filters['tgl_awal']))
-                . ' S/D '
-                . Pekerja::formatTanggalIndo(Carbon::parse($filters['tgl_akhir']))
+                .' S/D '
+                .Pekerja::formatTanggalIndo(Carbon::parse($filters['tgl_akhir']))
             );
         } elseif ($filters['jenis'] === 'bulan' && $filters['bulan'] !== '') {
             $parts = explode('-', $filters['bulan']);
@@ -105,66 +105,139 @@ class LaporanController extends Controller
             }
         }
 
+        $filterSummary = implode('   |   ', [
+            'Kecamatan: '.$namaKecamatan,
+            'Pendidikan: '.($filters['pendidikan'] === [] ? 'SEMUA' : implode(', ', $filters['pendidikan'])),
+            'Jurusan: '.$labelJurusan,
+            'Jenis Kelamin: '.($filters['jk'] === '' ? 'SEMUA' : strtoupper($filters['jk'])),
+        ]);
+
+        /** @var array<int, array{0: string, 1: string, 2: int, 3: int}> $columnSpecs */
+        $columnSpecs = [
+            ['No', 'center', 5, 7],
+            ['Nomor Pendaftaran', 'left', 22, 26],
+            ['NIK', 'left', 19, 22],
+            ['Nama Lengkap', 'left', 22, 32],
+            ['Tempat Lahir', 'left', 15, 24],
+            ['Tanggal Lahir', 'center', 17, 20],
+            ['Umur', 'center', 7, 9],
+            ['Jenis Kelamin', 'center', 15, 16],
+            ['Status', 'center', 14, 18],
+            ['Agama', 'center', 11, 15],
+            ['Kecamatan', 'left', 16, 24],
+            ['Kelurahan', 'left', 15, 24],
+            ['Desa', 'left', 15, 24],
+            ['Alamat', 'left', 24, 38],
+            ['Pendidikan', 'center', 12, 15],
+            ['Jurusan', 'left', 18, 30],
+            ['Tahun Lulus', 'center', 13, 15],
+            ['Keterampilan 1', 'left', 18, 28],
+            ['Keterampilan 2', 'left', 18, 28],
+            ['Keterampilan 3', 'left', 18, 28],
+            ['Telpon', 'left', 15, 19],
+            ['Penempatan', 'left', 15, 24],
+            ['Jabatan', 'left', 16, 26],
+        ];
+
+        $colCount = count($columnSpecs);
+        $maxColLengths = array_map(
+            static fn (array $spec): int => mb_strlen($spec[0]),
+            $columnSpecs
+        );
+
+        $tableHeaderRow = array_map(
+            fn (array $spec): string => $this->formatExcelHeaderCell($spec[0]),
+            $columnSpecs
+        );
+
         $sheetData = [
-            ['<b>LAPORAN DATA PENCARI KERJA - SIAP-AK1 DISNAKERTRANS KOTABARU</b>'],
-            ['PERIODE: ' . $labelPeriode],
-            [
-                'Kecamatan: ' . $namaKecamatan,
-                'Pendidikan: ' . ($filters['pendidikan'] === [] ? 'SEMUA' : implode(', ', $filters['pendidikan'])),
-                'Jurusan: ' . $labelJurusan,
-                'Jenis Kelamin: ' . ($filters['jk'] === '' ? 'SEMUA' : strtoupper($filters['jk'])),
-            ],
+            array_pad([
+                '<style height="20" font-size="12"><b><left><middle><raw>'
+                .htmlspecialchars('LAPORAN DATA PENCARI KERJA - SIAP-AK1 DISNAKERTRANS KOTABARU', ENT_QUOTES, 'UTF-8')
+                .'</raw></middle></left></b></style>',
+            ], $colCount, null),
+            array_pad([
+                '<left><middle><raw>'
+                .htmlspecialchars('PERIODE: '.$labelPeriode, ENT_QUOTES, 'UTF-8')
+                .'</raw></middle></left>',
+            ], $colCount, null),
+            array_pad([
+                '<left><middle><wraptext><raw>'
+                .htmlspecialchars($filterSummary, ENT_QUOTES, 'UTF-8')
+                .'</raw></wraptext></middle></left>',
+            ], $colCount, null),
             [],
-            [
-                '<b>No</b>', '<b>Nomor Pendaftaran</b>', '<b>NIK</b>', '<b>Nama Lengkap</b>',
-                '<b>Tempat Lahir</b>', '<b>Tanggal Lahir</b>', '<b>Umur</b>', '<b>Jenis Kelamin</b>',
-                '<b>Status</b>', '<b>Agama</b>', '<b>Kecamatan</b>', '<b>Kelurahan</b>', '<b>Desa</b>',
-                '<b>Alamat</b>', '<b>Pendidikan</b>', '<b>Jurusan</b>', '<b>Tahun Lulus</b>',
-                '<b>Keterampilan 1</b>', '<b>Keterampilan 2</b>', '<b>Keterampilan 3</b>',
-                '<b>Telpon</b>', '<b>Penempatan</b>', '<b>Jabatan</b>',
-            ],
+            $tableHeaderRow,
         ];
 
         $no = 1;
         foreach ($rows as $row) {
-            $sheetData[] = [
-                $no++,
-                $this->safeExcelCell($row->nomor),
-                "\0" . $this->safeExcelCell($row->nik),
-                $this->safeExcelCell(strtoupper((string) $row->nama)),
-                $this->safeExcelCell($row->tempat),
-                Pekerja::formatTanggalIndo($row->tanggal_lahir_carbon),
-                $row->umur ?? '-',
-                $this->safeExcelCell($row->jk),
-                $this->safeExcelCell($row->status),
-                $this->safeExcelCell($row->agama),
-                $this->safeExcelCell($row->kecamatan?->nama),
-                $this->safeExcelCell($row->kelurahan?->nama),
-                $this->safeExcelCell($row->desa?->nama),
-                $this->safeExcelCell($row->alamat),
-                $this->safeExcelCell($row->pendidikan),
-                $this->safeExcelCell($row->nama_jurusan),
-                $this->safeExcelCell($row->tahun_lulus),
-                $this->safeExcelCell($row->keterampilan1),
-                $this->safeExcelCell($row->keterampilan2),
-                $this->safeExcelCell($row->keterampilan3),
-                "\0" . $this->safeExcelCell($row->telpon),
-                $this->safeExcelCell($row->penempatan),
-                $this->safeExcelCell($row->jabatan),
+            $currentNo = $no++;
+            $umurVal = $row->umur;
+
+            $plainValues = [
+                (string) $currentNo,
+                $this->cleanExcelText($row->nomor),
+                $this->cleanExcelText($row->nik),
+                $this->cleanExcelText(strtoupper((string) $row->nama)),
+                $this->cleanExcelText($row->tempat),
+                $this->cleanExcelText(Pekerja::formatTanggalIndo($row->tanggal_lahir_carbon)),
+                $umurVal !== null ? (string) $umurVal : '-',
+                $this->cleanExcelText($row->jk),
+                $this->cleanExcelText($row->status),
+                $this->cleanExcelText($row->agama),
+                $this->cleanExcelText($row->kecamatan?->nama),
+                $this->cleanExcelText($row->kelurahan?->nama),
+                $this->cleanExcelText($row->desa?->nama),
+                $this->cleanExcelText($row->alamat),
+                $this->cleanExcelText($row->pendidikan),
+                $this->cleanExcelText($row->nama_jurusan),
+                $this->cleanExcelText($row->tahun_lulus),
+                $this->cleanExcelText($row->keterampilan1),
+                $this->cleanExcelText($row->keterampilan2),
+                $this->cleanExcelText($row->keterampilan3),
+                $this->cleanExcelText($row->telpon),
+                $this->cleanExcelText($row->penempatan),
+                $this->cleanExcelText($row->jabatan),
             ];
+
+            $formattedRow = [];
+            foreach ($plainValues as $idx => $plain) {
+                $maxColLengths[$idx] = max($maxColLengths[$idx], mb_strlen($plain));
+                $align = $columnSpecs[$idx][1];
+
+                if ($idx === 0) {
+                    $formattedRow[] = $this->formatExcelIntCell($currentNo, $align);
+                } elseif ($idx === 6 && $umurVal !== null) {
+                    $formattedRow[] = $this->formatExcelIntCell((int) $umurVal, $align);
+                } else {
+                    $formattedRow[] = $this->formatExcelTextCell($plain, $align);
+                }
+            }
+
+            $sheetData[] = $formattedRow;
         }
 
-        $xlsx = SimpleXLSXGen::fromArray($sheetData, 'Laporan Pekerja');
-        $filename = 'Laporan_Pekerja_' . now()->format('dMY') . '.xlsx';
+        $xlsx = SimpleXLSXGen::fromArray($sheetData, 'Laporan Pekerja')
+            ->mergeCells('A1:W1')
+            ->mergeCells('A2:W2')
+            ->mergeCells('A3:W3');
+
+        foreach ($columnSpecs as $idx => [, , $minWidth, $maxWidth]) {
+            $width = max($minWidth, min($maxWidth, $maxColLengths[$idx] + 2));
+            $xlsx->setColWidth($idx + 1, $width);
+        }
+
+        $filename = 'Laporan_Pekerja_'.now()->format('dMY').'.xlsx';
 
         return response((string) $xlsx, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            'Content-Disposition' => 'attachment; filename="' . $filename . '"',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
         ]);
     }
 
     /**
-     * @param array<int, string> $pendidikan
+     * @param  array<int, string>  $pendidikan
      * @return array<int, string>
      */
     private function distinctSkillsForColumn(string $column, array $pendidikan): array
@@ -258,7 +331,7 @@ class LaporanController extends Controller
     }
 
     /**
-     * @param array<string, mixed> $filters
+     * @param  array<string, mixed>  $filters
      * @return Builder<Pekerja>
      */
     private function buildQuery(array $filters): Builder
@@ -271,7 +344,7 @@ class LaporanController extends Controller
             )
             ->when(
                 $filters['jenis'] === 'bulan' && $filters['bulan'] !== '',
-                fn (Builder $q) => $q->where('tanggal', 'like', $filters['bulan'] . '-%')
+                fn (Builder $q) => $q->where('tanggal', 'like', $filters['bulan'].'-%')
             )
             ->when($filters['kecamatan_id'] > 0, fn (Builder $q) => $q->where('id_kecamatan', $filters['kecamatan_id']))
             ->when($filters['pendidikan'] !== [], fn (Builder $q) => $q->whereIn('pendidikan', $filters['pendidikan']))
@@ -289,8 +362,8 @@ class LaporanController extends Controller
                 $placeholders = implode(', ', array_fill(0, count($filters['ket3']), '?'));
                 $q->whereRaw("TRIM(keterampilan3) IN ({$placeholders})", $filters['ket3']);
             })
-            ->when($filters['thn_lulus'] !== '', fn (Builder $q) => $q->where('tahun_lulus', 'like', '%' . $filters['thn_lulus'] . '%'))
-            ->when($filters['penempatan'] !== '', fn (Builder $q) => $q->where('penempatan', 'like', '%' . $filters['penempatan'] . '%'))
+            ->when($filters['thn_lulus'] !== '', fn (Builder $q) => $q->where('tahun_lulus', 'like', '%'.$filters['thn_lulus'].'%'))
+            ->when($filters['penempatan'] !== '', fn (Builder $q) => $q->where('penempatan', 'like', '%'.$filters['penempatan'].'%'))
             ->orderByDesc('id');
     }
 
@@ -330,11 +403,47 @@ class LaporanController extends Controller
         ];
     }
 
+    private function cleanExcelText(?string $val): string
+    {
+        $str = trim((string) ($val ?? ''));
+        if ($str === '') {
+            return '';
+        }
+
+        return (string) preg_replace('/[\r\n\t]+/', ' ', $str);
+    }
+
+    private function formatExcelHeaderCell(string $label): string
+    {
+        $escaped = htmlspecialchars($label, ENT_QUOTES, 'UTF-8');
+
+        return '<style border="thin" bgcolor="#F3F4F6" height="24"><b><center><middle><wraptext><raw>'
+            .$escaped
+            .'</raw></wraptext></middle></center></b></style>';
+    }
+
+    private function formatExcelTextCell(?string $val, string $align = 'left'): string
+    {
+        $clean = $this->cleanExcelText($val);
+        $escaped = htmlspecialchars($this->safeExcelCell($clean), ENT_QUOTES, 'UTF-8');
+
+        return '<style border="thin"><'.$align.'><middle><wraptext><raw>'
+            .$escaped
+            .'</raw></wraptext></middle></'.$align.'></style>';
+    }
+
+    private function formatExcelIntCell(int $val, string $align = 'center'): string
+    {
+        return '<style border="thin"><'.$align.'><middle><wraptext>'
+            .$val
+            .'</wraptext></middle></'.$align.'></style>';
+    }
+
     private function safeExcelCell(?string $val): string
     {
         $str = (string) ($val ?? '');
         if ($str !== '' && in_array($str[0], ['=', '+', '-', '@'], true)) {
-            return "'" . $str;
+            return "'".$str;
         }
 
         return $str;
