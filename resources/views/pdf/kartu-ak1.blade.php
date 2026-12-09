@@ -72,14 +72,19 @@
             vertical-align: top;
         }
         .photo-box {
-            width: 26mm;
-            height: 34mm;
-            border: 1px solid #000;
+            width: 28.5mm;
+            border-collapse: collapse;
             margin: 4mm auto 4mm auto;
+        }
+        .photo-box td {
+            width: 28.5mm;
+            height: 38mm;
+            border: 1px solid #000;
             text-align: center;
-            padding-top: 11mm;
-            box-sizing: border-box;
-            font-size: 8pt;
+            vertical-align: middle;
+            padding: 0;
+            font-size: 8.5pt;
+            line-height: 1.55;
         }
         .ttd-box {
             text-align: center;
@@ -170,9 +175,11 @@
     <table class="layout-table">
         <tr>
             <td style="width: 58mm; padding-right: 4mm;">
-                <div class="photo-box">
-                    PAS PHOTO<br>3 X 4
-                </div>
+                <table class="photo-box">
+                    <tr>
+                        <td>PAS PHOTO<br>3 X 4</td>
+                    </tr>
+                </table>
                 <div class="ttd-box">
                     Tanda Tangan,<br><br><br><br>
                     Pencari Kerja
