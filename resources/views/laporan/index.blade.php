@@ -211,22 +211,34 @@
                     </div>
                 </div>
 
-                {{-- Baris 3: Keterampilan 1 (col-4) | Keterampilan 2 (col-4) | Keterampilan 3 (col-4) — Input Teks Pencarian Lintas Kolom Keterampilan --}}
-                <div class="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-3">
-                    <div class="md:col-span-4">
-                        <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Keterampilan 1</label>
-                        <input type="text" x-model="filter.ket1" placeholder="Ketik kata kunci keterampilan..."
-                               class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none">
+                {{-- Baris 3: Checkbox Semua Keterampilan + Keterampilan 1 (col-4) | Keterampilan 2 (col-4) | Keterampilan 3 (col-4) --}}
+                <div class="space-y-2">
+                    <div class="flex items-center">
+                        <label class="inline-flex items-center gap-2 text-[12.5px] font-semibold text-slate-700 cursor-pointer select-none">
+                            <input type="checkbox"
+                                   x-model="filter.semua_keterampilan"
+                                   @change="onSemuaKeterampilanChange()"
+                                   class="h-4 w-4 rounded border-slate-300 text-blue-600 focus:ring-blue-600/20 cursor-pointer">
+                            <span>Semua Keterampilan</span>
+                        </label>
                     </div>
-                    <div class="md:col-span-4">
-                        <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Keterampilan 2</label>
-                        <input type="text" x-model="filter.ket2" placeholder="Ketik kata kunci keterampilan..."
-                               class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none">
-                    </div>
-                    <div class="md:col-span-4">
-                        <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Keterampilan 3</label>
-                        <input type="text" x-model="filter.ket3" placeholder="Ketik kata kunci keterampilan..."
-                               class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none">
+
+                    <div class="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-3">
+                        <div class="md:col-span-4">
+                            <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Keterampilan 1</label>
+                            <input type="text" x-model="filter.ket1" :disabled="filter.semua_keterampilan" placeholder="Ketik kata kunci keterampilan..."
+                                   class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
+                        </div>
+                        <div class="md:col-span-4">
+                            <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Keterampilan 2</label>
+                            <input type="text" x-model="filter.ket2" :disabled="filter.semua_keterampilan" placeholder="Ketik kata kunci keterampilan..."
+                                   class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
+                        </div>
+                        <div class="md:col-span-4">
+                            <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Keterampilan 3</label>
+                            <input type="text" x-model="filter.ket3" :disabled="filter.semua_keterampilan" placeholder="Ketik kata kunci keterampilan..."
+                                   class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed">
+                        </div>
                     </div>
                 </div>
 
@@ -299,6 +311,7 @@
                 <template x-for="(jId, i) in filter.jurusan_ids" :key="'j-'+i">
                     <input type="hidden" name="jurusan_ids[]" :value="jId">
                 </template>
+                <input type="hidden" name="semua_keterampilan" :value="filter.semua_keterampilan ? 1 : 0">
                 <input type="hidden" name="ket1" :value="filter.ket1">
                 <input type="hidden" name="ket2" :value="filter.ket2">
                 <input type="hidden" name="ket3" :value="filter.ket3">
@@ -582,6 +595,7 @@ function laporanManager() {
             pendidikan: @js($filters['pendidikan']),
             jurusan_ids: @js($filters['jurusan_ids']),
             jk: @js($filters['jk']),
+            semua_keterampilan: @js($filters['semua_keterampilan']),
             ket1: @js($filters['ket1']),
             ket2: @js($filters['ket2']),
             ket3: @js($filters['ket3']),
@@ -604,6 +618,14 @@ function laporanManager() {
             const id = Number(this.filter.kecamatan_id || 0);
             if (id <= 0) return '';
             return this.kecamatansList.find(k => Number(k.id) === id)?.nama || '';
+        },
+
+        onSemuaKeterampilanChange() {
+            if (this.filter.semua_keterampilan) {
+                this.filter.ket1 = '';
+                this.filter.ket2 = '';
+                this.filter.ket3 = '';
+            }
         },
 
         async togglePendidikan(opt) {

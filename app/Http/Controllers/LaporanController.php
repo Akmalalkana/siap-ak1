@@ -327,6 +327,8 @@ class LaporanController extends Controller
             return $str === '-' ? '' : $str;
         };
 
+        $semuaKeterampilan = $request->boolean('semua_keterampilan', false);
+
         return [
             'jenis' => $jenis,
             'tgl_awal' => $tglAwal,
@@ -336,9 +338,10 @@ class LaporanController extends Controller
             'pendidikan' => $normalizeMulti($request->input('pendidikan', []), true),
             'jurusan_ids' => $jurusanIds,
             'jk' => $jk,
-            'ket1' => $normalizeSkillKeyword($request->input('ket1', '')),
-            'ket2' => $normalizeSkillKeyword($request->input('ket2', '')),
-            'ket3' => $normalizeSkillKeyword($request->input('ket3', '')),
+            'semua_keterampilan' => $semuaKeterampilan,
+            'ket1' => $semuaKeterampilan ? '' : $normalizeSkillKeyword($request->input('ket1', '')),
+            'ket2' => $semuaKeterampilan ? '' : $normalizeSkillKeyword($request->input('ket2', '')),
+            'ket3' => $semuaKeterampilan ? '' : $normalizeSkillKeyword($request->input('ket3', '')),
             'thn_lulus' => trim($request->string('thn_lulus', '')->toString()),
             'penempatan' => $normalizeMulti($request->input('penempatan', []), true),
         ];
@@ -370,7 +373,18 @@ class LaporanController extends Controller
             ->when($filters['pendidikan'] !== [], fn (Builder $q) => $q->whereIn('pendidikan', $filters['pendidikan']))
             ->when($filters['jurusan_ids'] !== [], fn (Builder $q) => $q->whereIn('id_jurusan', $filters['jurusan_ids']))
             ->when($filters['jk'] !== '', fn (Builder $q) => $q->where('jk', $filters['jk']))
-            ->when($skillKeywords !== [], function (Builder $q) use ($skillKeywords): void {
+            ->when($filters['semua_keterampilan'], function (Builder $q): void {
+                $q->where(function (Builder $skillGroup): void {
+                    foreach (['keterampilan1', 'keterampilan2', 'keterampilan3'] as $col) {
+                        $skillGroup->orWhere(function (Builder $sub) use ($col): void {
+                            $sub->whereNotNull($col)
+                                ->whereRaw("TRIM({$col}) != ''")
+                                ->whereRaw("TRIM({$col}) != '-'");
+                        });
+                    }
+                });
+            })
+            ->when(! $filters['semua_keterampilan'] && $skillKeywords !== [], function (Builder $q) use ($skillKeywords): void {
                 $q->where(function (Builder $skillGroup) use ($skillKeywords): void {
                     foreach ($skillKeywords as $keyword) {
                         $like = '%'.$keyword.'%';
