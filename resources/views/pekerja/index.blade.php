@@ -200,7 +200,7 @@
 
     {{-- Modal Form Tambah / Edit / Detail --}}
     <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-4 sm:p-6">
-        <div @click.away="modalOpen = false" class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden my-6">
+        <div class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden my-6">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
                 <div>
                     <h3 class="text-base font-bold text-slate-900" x-text="modalTitle"></h3>
@@ -430,7 +430,7 @@
 
                 <div class="pt-4 border-t border-slate-200 flex justify-end gap-2">
                     <button type="button" @click="modalOpen = false" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-                        Tutup
+                        Batal
                     </button>
                     <button type="submit" x-show="!readonly" :disabled="saving"
                             class="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-xs disabled:opacity-50 cursor-pointer">

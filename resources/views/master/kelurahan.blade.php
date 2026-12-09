@@ -53,7 +53,7 @@
     </div>
 
     <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div @click.away="modalOpen = false" class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
                 <h3 class="text-sm font-bold text-slate-900" x-text="isEdit ? 'Edit Kelurahan' : 'Tambah Kelurahan'"></h3>
                 <button type="button" @click="modalOpen = false" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">&times;</button>

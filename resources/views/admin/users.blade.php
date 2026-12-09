@@ -5,7 +5,7 @@
 @section('page_subtitle', 'Manajemen akun Administrator dan Pegawai SIAP-AK1')
 
 @section('content')
-<div x-data="{ modalOpen: false, isEdit: false, form: { id: null, nama: '', jabatan: '', status: 2, username: '', password: '' }, openAdd() { this.isEdit = false; this.form = { id: null, nama: '', jabatan: '', status: 2, username: '', password: '' }; this.modalOpen = true; }, openEdit(item) { this.isEdit = true; this.form = { id: item.id, nama: item.nama, jabatan: item.jabatan || '', status: item.status, username: item.username, password: '' }; this.modalOpen = true; } }" class="space-y-5">
+<div x-data="{ modalOpen: false, isEdit: false, showPassword: false, form: { id: null, nama: '', jabatan: '', status: 2, username: '', password: '' }, openAdd() { this.isEdit = false; this.showPassword = false; this.form = { id: null, nama: '', jabatan: '', status: 2, username: '', password: '' }; this.modalOpen = true; }, openEdit(item) { this.isEdit = true; this.showPassword = false; this.form = { id: item.id, nama: item.nama, jabatan: item.jabatan || '', status: item.status, username: item.username, password: '' }; this.modalOpen = true; } }" class="space-y-5">
     <div class="bg-white rounded-2xl border border-slate-200 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 shadow-xs">
         <form method="GET" class="flex gap-2 w-full sm:w-80">
             <input type="text" name="search" value="{{ $search }}" placeholder="Cari nama atau username..." class="flex-1 rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-600 focus:outline-none">
@@ -57,7 +57,7 @@
     </div>
 
     <div x-show="modalOpen" x-cloak class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
-        <div @click.away="modalOpen = false" class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-xl overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-200 flex justify-between items-center bg-slate-50">
                 <h3 class="text-sm font-bold text-slate-900" x-text="isEdit ? 'Edit User' : 'Tambah User'"></h3>
                 <button type="button" @click="modalOpen = false" class="text-slate-400 hover:text-slate-700 font-bold text-lg cursor-pointer">&times;</button>
@@ -86,7 +86,13 @@
                 </div>
                 <div>
                     <label class="block text-xs font-semibold text-slate-700 mb-1" x-text="isEdit ? 'Password Baru (Kosongkan jika tidak diubah)' : 'Password * (Min. 6 karakter)'"></label>
-                    <input type="password" name="password" x-model="form.password" :required="!isEdit" minlength="6" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm">
+                    <div class="relative">
+                        <input :type="showPassword ? 'text' : 'password'" name="password" x-model="form.password" :required="!isEdit" minlength="6" class="w-full rounded-xl border border-slate-300 pl-3 pr-10 py-2 text-sm focus:border-blue-600 focus:outline-none">
+                        <button type="button" @click="showPassword = !showPassword" :title="showPassword ? 'Sembunyikan password' : 'Lihat password'" class="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-400 hover:text-slate-600 cursor-pointer">
+                            <svg x-show="!showPassword" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>
+                            <svg x-show="showPassword" x-cloak class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>
+                        </button>
+                    </div>
                 </div>
                 <div class="flex justify-end gap-2 pt-2">
                     <button type="button" @click="modalOpen = false" class="px-4 py-2 rounded-xl border border-slate-300 text-sm font-semibold text-slate-700 cursor-pointer">Batal</button>

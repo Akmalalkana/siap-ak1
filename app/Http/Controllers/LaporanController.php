@@ -83,7 +83,7 @@ class LaporanController extends Controller
             $namaKecamatan = strtoupper((string) (Kecamatan::find($filters['kecamatan_id'])?->nama ?? 'SEMUA KECAMATAN'));
         }
 
-        $labelPeriode = 'SEMUA PERIODE';
+        $labelPeriode = 'SEMUA WAKTU';
         if ($filters['jenis'] === 'tanggal' && $filters['tgl_awal'] !== '' && $filters['tgl_akhir'] !== '') {
             $labelPeriode = strtoupper(
                 Pekerja::formatTanggalIndo(Carbon::parse($filters['tgl_awal']))
@@ -278,7 +278,10 @@ class LaporanController extends Controller
             }
 
             if ($splitCommaString) {
-                return array_values(array_filter(array_map('trim', explode(',', $str))));
+                return array_values(array_filter(
+                    array_map('trim', explode(',', $str)),
+                    static fn (string $v): bool => $v !== '' && $v !== '-'
+                ));
             }
 
             return [$str];
@@ -291,7 +294,8 @@ class LaporanController extends Controller
 
         $today = now()->format('Y-m-d');
         $currentMonth = now()->format('Y-m');
-        $jenis = $request->string('jenis', 'tanggal')->toString() === 'bulan' ? 'bulan' : 'tanggal';
+        $rawJenis = $request->string('jenis', 'tanggal')->toString();
+        $jenis = in_array($rawJenis, ['tanggal', 'bulan', 'semua'], true) ? $rawJenis : 'tanggal';
 
         $rawAwal = trim((string) $request->input('tgl_awal', $today));
         $rawAkhir = trim((string) $request->input('tgl_akhir', $today));
@@ -313,6 +317,16 @@ class LaporanController extends Controller
             $jk = '';
         }
 
+        $normalizeSkillKeyword = static function (mixed $raw): string {
+            if (is_array($raw)) {
+                $first = reset($raw);
+                $raw = $first === false ? '' : $first;
+            }
+            $str = trim((string) ($raw ?? ''));
+
+            return $str === '-' ? '' : $str;
+        };
+
         return [
             'jenis' => $jenis,
             'tgl_awal' => $tglAwal,
@@ -322,11 +336,11 @@ class LaporanController extends Controller
             'pendidikan' => $normalizeMulti($request->input('pendidikan', []), true),
             'jurusan_ids' => $jurusanIds,
             'jk' => $jk,
-            'ket1' => $normalizeMulti($request->input('ket1', []), false),
-            'ket2' => $normalizeMulti($request->input('ket2', []), false),
-            'ket3' => $normalizeMulti($request->input('ket3', []), false),
+            'ket1' => $normalizeSkillKeyword($request->input('ket1', '')),
+            'ket2' => $normalizeSkillKeyword($request->input('ket2', '')),
+            'ket3' => $normalizeSkillKeyword($request->input('ket3', '')),
             'thn_lulus' => trim($request->string('thn_lulus', '')->toString()),
-            'penempatan' => trim($request->string('penempatan', '')->toString()),
+            'penempatan' => $normalizeMulti($request->input('penempatan', []), true),
         ];
     }
 
@@ -336,6 +350,12 @@ class LaporanController extends Controller
      */
     private function buildQuery(array $filters): Builder
     {
+        $skillKeywords = array_values(array_filter([
+            (string) $filters['ket1'],
+            (string) $filters['ket2'],
+            (string) $filters['ket3'],
+        ], static fn (string $v): bool => $v !== ''));
+
         return Pekerja::query()
             ->with(['kabupaten', 'kecamatan', 'desa', 'kelurahan', 'jurusanRef'])
             ->when(
@@ -350,20 +370,26 @@ class LaporanController extends Controller
             ->when($filters['pendidikan'] !== [], fn (Builder $q) => $q->whereIn('pendidikan', $filters['pendidikan']))
             ->when($filters['jurusan_ids'] !== [], fn (Builder $q) => $q->whereIn('id_jurusan', $filters['jurusan_ids']))
             ->when($filters['jk'] !== '', fn (Builder $q) => $q->where('jk', $filters['jk']))
-            ->when($filters['ket1'] !== [], function (Builder $q) use ($filters): void {
-                $placeholders = implode(', ', array_fill(0, count($filters['ket1']), '?'));
-                $q->whereRaw("TRIM(keterampilan1) IN ({$placeholders})", $filters['ket1']);
-            })
-            ->when($filters['ket2'] !== [], function (Builder $q) use ($filters): void {
-                $placeholders = implode(', ', array_fill(0, count($filters['ket2']), '?'));
-                $q->whereRaw("TRIM(keterampilan2) IN ({$placeholders})", $filters['ket2']);
-            })
-            ->when($filters['ket3'] !== [], function (Builder $q) use ($filters): void {
-                $placeholders = implode(', ', array_fill(0, count($filters['ket3']), '?'));
-                $q->whereRaw("TRIM(keterampilan3) IN ({$placeholders})", $filters['ket3']);
+            ->when($skillKeywords !== [], function (Builder $q) use ($skillKeywords): void {
+                $q->where(function (Builder $skillGroup) use ($skillKeywords): void {
+                    foreach ($skillKeywords as $keyword) {
+                        $like = '%'.$keyword.'%';
+                        $skillGroup->orWhere(function (Builder $sub) use ($like): void {
+                            $sub->where('keterampilan1', 'like', $like)
+                                ->orWhere('keterampilan2', 'like', $like)
+                                ->orWhere('keterampilan3', 'like', $like);
+                        });
+                    }
+                });
             })
             ->when($filters['thn_lulus'] !== '', fn (Builder $q) => $q->where('tahun_lulus', 'like', '%'.$filters['thn_lulus'].'%'))
-            ->when($filters['penempatan'] !== '', fn (Builder $q) => $q->where('penempatan', 'like', '%'.$filters['penempatan'].'%'))
+            ->when($filters['penempatan'] !== [], function (Builder $q) use ($filters): void {
+                $q->where(function (Builder $sub) use ($filters): void {
+                    foreach ($filters['penempatan'] as $keyword) {
+                        $sub->orWhere('penempatan', 'like', '%'.$keyword.'%');
+                    }
+                });
+            })
             ->orderByDesc('id');
     }
 

@@ -25,6 +25,7 @@
                                 class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none">
                             <option value="tanggal">Per Tanggal</option>
                             <option value="bulan">Per Bulan</option>
+                            <option value="semua">Semua Waktu</option>
                         </select>
                     </div>
 
@@ -210,83 +211,23 @@
                     </div>
                 </div>
 
-                {{-- Baris 3: Keterampilan 1 (col-4) | Keterampilan 2 (col-4) | Keterampilan 3 (col-4) — Multi-Select Dinamis Berdasarkan Pendidikan --}}
+                {{-- Baris 3: Keterampilan 1 (col-4) | Keterampilan 2 (col-4) | Keterampilan 3 (col-4) — Input Teks Pencarian Lintas Kolom Keterampilan --}}
                 <div class="grid grid-cols-1 md:grid-cols-12 gap-x-4 gap-y-3">
-                    @foreach ([
-                        ['key' => 'ket1', 'label' => 'Keterampilan 1'],
-                        ['key' => 'ket2', 'label' => 'Keterampilan 2'],
-                        ['key' => 'ket3', 'label' => 'Keterampilan 3'],
-                    ] as $ketField)
-                        <div class="md:col-span-4 relative"
-                             x-data="{ openSkill: false, qSkill: '' }"
-                             @click.away="openSkill = false"
-                             @keydown.escape.window="openSkill = false">
-                            <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">{{ $ketField['label'] }}</label>
-                            <div @click="openSkill = true; $nextTick(() => $refs.skillInput?.focus())"
-                                 :class="filter.pendidikan.length === 0 ? 'bg-slate-100/80' : 'bg-white'"
-                                 class="w-full min-h-[38px] rounded-lg border-[1.5px] border-slate-300 px-2 py-1 flex flex-wrap items-center gap-1.5 cursor-text focus-within:border-blue-600 focus-within:ring-3 focus-within:ring-blue-600/15 transition">
-                                <template x-for="item in filter.{{ $ketField['key'] }}" :key="item">
-                                    <span class="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 px-2.5 py-0.5 text-xs font-semibold max-w-full">
-                                        <span class="truncate max-w-[200px]" :title="item" x-text="item"></span>
-                                        <button type="button" @click.stop="removeSkill('{{ $ketField['key'] }}', item)" class="hover:text-blue-950 font-bold leading-none shrink-0 cursor-pointer">&times;</button>
-                                    </span>
-                                </template>
-                                <input x-ref="skillInput" type="text" x-model="qSkill"
-                                       @focus="openSkill = true"
-                                       @keydown.backspace="if (qSkill === '' && filter.{{ $ketField['key'] }}.length > 0) filter.{{ $ketField['key'] }}.pop()"
-                                       :placeholder="filter.{{ $ketField['key'] }}.length > 0
-                                            ? ''
-                                            : (filter.pendidikan.length === 0
-                                                ? 'Pilih Pendidikan dahulu'
-                                                : (loadingSkills ? 'Memuat pilihan...' : 'Pilih {{ $ketField['label'] }}'))"
-                                       class="flex-1 min-w-[125px] bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 py-0.5 px-1 focus:outline-none">
-                                <button type="button" x-show="filter.{{ $ketField['key'] }}.length > 0"
-                                        @click.stop="clearSkill('{{ $ketField['key'] }}'); qSkill = ''"
-                                        class="text-slate-400 hover:text-slate-700 font-bold px-1 text-sm cursor-pointer" title="Hapus Semua Pilihan">&times;</button>
-                            </div>
-
-                            <div x-show="openSkill" x-cloak x-transition.opacity.duration.100ms
-                                 class="absolute left-0 right-0 z-40 mt-1 rounded-xl bg-white border border-slate-200 shadow-lg overflow-hidden text-[12.5px]">
-                                <template x-if="filter.pendidikan.length === 0">
-                                    <div class="px-3.5 py-3 text-slate-500 text-xs">
-                                        Pilih minimal 1 <strong class="text-slate-700">Pendidikan</strong> terlebih dahulu untuk menampilkan daftar {{ strtolower($ketField['label']) }}.
-                                    </div>
-                                </template>
-
-                                <template x-if="filter.pendidikan.length > 0 && loadingSkills">
-                                    <div class="px-3.5 py-3 text-blue-600 text-xs font-medium">
-                                        Memuat daftar {{ strtolower($ketField['label']) }}...
-                                    </div>
-                                </template>
-
-                                <template x-if="filter.pendidikan.length > 0 && !loadingSkills">
-                                    <div>
-                                        <div class="max-h-56 overflow-y-auto py-1">
-                                            <template x-for="opt in filteredSkillList('{{ $ketField['key'] }}', qSkill)" :key="opt">
-                                                <button type="button"
-                                                        @click.stop="toggleSkill('{{ $ketField['key'] }}', opt); qSkill = ''"
-                                                        :class="filter.{{ $ketField['key'] }}.includes(opt) ? 'bg-blue-600 text-white font-semibold' : 'text-slate-700 hover:bg-slate-100'"
-                                                        class="w-full flex items-center justify-between gap-2 px-3 py-1.5 text-left cursor-pointer">
-                                                    <span class="break-words leading-snug" x-text="opt"></span>
-                                                    <span x-show="filter.{{ $ketField['key'] }}.includes(opt)" class="text-xs font-bold shrink-0">&check;</span>
-                                                </button>
-                                            </template>
-
-                                            <div x-show="matchedSkillCount('{{ $ketField['key'] }}', qSkill) === 0"
-                                                 class="px-3.5 py-3 text-slate-400 text-xs">
-                                                Tidak ada pilihan {{ strtolower($ketField['label']) }} yang cocok.
-                                            </div>
-                                        </div>
-
-                                        <div x-show="matchedSkillCount('{{ $ketField['key'] }}', qSkill) > 100"
-                                             class="px-3 py-1.5 bg-slate-50 border-t border-slate-100 text-[11px] text-slate-500">
-                                            Menampilkan 100 dari <span class="font-semibold" x-text="matchedSkillCount('{{ $ketField['key'] }}', qSkill)"></span> pilihan — ketik kata kunci untuk menyaring lebih spesifik.
-                                        </div>
-                                    </div>
-                                </template>
-                            </div>
-                        </div>
-                    @endforeach
+                    <div class="md:col-span-4">
+                        <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Keterampilan 1</label>
+                        <input type="text" x-model="filter.ket1" placeholder="Ketik kata kunci keterampilan..."
+                               class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none">
+                    </div>
+                    <div class="md:col-span-4">
+                        <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Keterampilan 2</label>
+                        <input type="text" x-model="filter.ket2" placeholder="Ketik kata kunci keterampilan..."
+                               class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none">
+                    </div>
+                    <div class="md:col-span-4">
+                        <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Keterampilan 3</label>
+                        <input type="text" x-model="filter.ket3" placeholder="Ketik kata kunci keterampilan..."
+                               class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 placeholder:text-slate-400 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none">
+                    </div>
                 </div>
 
                 {{-- Baris 4: Tahun Lulus (col-4) | Penempatan (col-4) --}}
@@ -298,8 +239,25 @@
                     </div>
                     <div class="md:col-span-4">
                         <label class="block text-[12.5px] font-semibold text-slate-700 mb-1.5">Penempatan</label>
-                        <input type="text" x-model="filter.penempatan"
-                               class="w-full h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-3 text-[13.5px] text-slate-800 focus:border-blue-600 focus:ring-3 focus:ring-blue-600/15 focus:outline-none">
+                        <div @click="$nextTick(() => $refs.penempatanInput?.focus())"
+                             class="w-full min-h-[38px] rounded-lg border-[1.5px] border-slate-300 bg-white px-2 py-1 flex flex-wrap items-center gap-1.5 cursor-text focus-within:border-blue-600 focus-within:ring-3 focus-within:ring-blue-600/15 transition">
+                            <template x-for="(item, idx) in filter.penempatan" :key="'chip-pen-'+idx">
+                                <span class="inline-flex items-center gap-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 px-2.5 py-0.5 text-xs font-semibold max-w-full">
+                                    <span class="truncate max-w-[180px]" :title="item" x-text="item"></span>
+                                    <button type="button" @click.stop="removePenempatan(idx)" class="hover:text-blue-950 font-bold leading-none shrink-0 cursor-pointer">&times;</button>
+                                </span>
+                            </template>
+                            <input x-ref="penempatanInput" type="text" x-model="draftPenempatan"
+                                   @keydown.enter="if (draftPenempatan.trim() !== '') { $event.preventDefault(); commitPenempatanDraft(); }"
+                                   @input="handlePenempatanInput()"
+                                   @blur="commitPenempatanDraft()"
+                                   @keydown.backspace="if (draftPenempatan === '' && filter.penempatan.length > 0) filter.penempatan.pop()"
+                                   :placeholder="filter.penempatan.length === 0 ? 'Ketik kata kunci, Enter / koma untuk tambah...' : 'Tambah kata kunci...'"
+                                   class="flex-1 min-w-[140px] bg-transparent text-[13.5px] text-slate-800 placeholder:text-slate-400 py-0.5 px-1 focus:outline-none">
+                            <button type="button" x-show="filter.penempatan.length > 0 || draftPenempatan !== ''"
+                                    @click.stop="clearPenempatan()"
+                                    class="text-slate-400 hover:text-slate-700 font-bold px-1 text-sm cursor-pointer" title="Hapus Semua Penempatan">&times;</button>
+                        </div>
                     </div>
                 </div>
 
@@ -332,22 +290,18 @@
                 <input type="hidden" name="kecamatan_id" :value="filter.kecamatan_id">
                 <input type="hidden" name="jk" :value="filter.jk">
                 <input type="hidden" name="thn_lulus" :value="filter.thn_lulus">
-                <input type="hidden" name="penempatan" :value="filter.penempatan">
+                <template x-for="(pen, i) in filter.penempatan" :key="'pen-'+i">
+                    <input type="hidden" name="penempatan[]" :value="pen">
+                </template>
                 <template x-for="(p, i) in filter.pendidikan" :key="'p-'+i">
                     <input type="hidden" name="pendidikan[]" :value="p">
                 </template>
                 <template x-for="(jId, i) in filter.jurusan_ids" :key="'j-'+i">
                     <input type="hidden" name="jurusan_ids[]" :value="jId">
                 </template>
-                <template x-for="(k1, i) in filter.ket1" :key="'k1-'+i">
-                    <input type="hidden" name="ket1[]" :value="k1">
-                </template>
-                <template x-for="(k2, i) in filter.ket2" :key="'k2-'+i">
-                    <input type="hidden" name="ket2[]" :value="k2">
-                </template>
-                <template x-for="(k3, i) in filter.ket3" :key="'k3-'+i">
-                    <input type="hidden" name="ket3[]" :value="k3">
-                </template>
+                <input type="hidden" name="ket1" :value="filter.ket1">
+                <input type="hidden" name="ket2" :value="filter.ket2">
+                <input type="hidden" name="ket3" :value="filter.ket3">
             </form>
 
             {{-- Results Table: 12 Legacy Columns, 10 Rows / Page, Tanpa Geser Horizontal --}}
@@ -470,7 +424,7 @@
 
     {{-- Modal Detail Data Pekerja (Read-only, Sesuai Legacy laporan.php) --}}
     <div x-show="detailOpen" x-cloak class="fixed inset-0 z-50 overflow-y-auto bg-slate-900/60 backdrop-blur-xs flex items-start justify-center p-4 sm:p-6">
-        <div @click.away="detailOpen = false" class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden my-6">
+        <div class="w-full max-w-4xl bg-white rounded-2xl shadow-2xl overflow-hidden my-6">
             <div class="px-6 py-4 border-b border-slate-200 flex items-center justify-between bg-white">
                 <div>
                     <h3 class="text-base font-bold text-slate-900">Detail Data Pekerja</h3>
@@ -587,7 +541,7 @@
 
                 <div class="pt-4 border-t border-slate-200 bg-slate-50/40 -mx-6 -mb-6 px-6 py-4 flex justify-end">
                     <button type="button" @click="detailOpen = false" class="px-5 py-2 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer">
-                        Tutup
+                        Batal
                     </button>
                 </div>
             </div>
@@ -615,14 +569,10 @@ function laporanManager() {
         loading: false,
         loadingSkills: false,
         skillReqId: 0,
+        draftPenempatan: '',
         kecamatansList,
         pendidikanOptions,
         jurusanOptions: [],
-        skillOptions: {
-            ket1: [],
-            ket2: [],
-            ket3: [],
-        },
         filter: {
             jenis: @js($filters['jenis']),
             tgl_awal: @js($filters['tgl_awal']),
@@ -686,11 +636,7 @@ function laporanManager() {
 
             if (this.filter.pendidikan.length === 0) {
                 this.jurusanOptions = [];
-                this.skillOptions = { ket1: [], ket2: [], ket3: [] };
                 this.filter.jurusan_ids = [];
-                this.filter.ket1 = [];
-                this.filter.ket2 = [];
-                this.filter.ket3 = [];
                 this.loadingSkills = false;
                 return;
             }
@@ -705,26 +651,10 @@ function laporanManager() {
                 if (reqId !== this.skillReqId) return;
 
                 const jurOpts = Array.isArray(res.jurusans) ? res.jurusans : [];
-                const ket1Opts = Array.isArray(res.ket1) ? res.ket1 : [];
-                const ket2Opts = Array.isArray(res.ket2) ? res.ket2 : [];
-                const ket3Opts = Array.isArray(res.ket3) ? res.ket3 : [];
-
                 this.jurusanOptions = jurOpts;
-                this.skillOptions = {
-                    ket1: ket1Opts,
-                    ket2: ket2Opts,
-                    ket3: ket3Opts,
-                };
 
-                // Prune any previously selected jurusans & skills outside the updated Pendidikan scope
                 const jurSet = new Set(jurOpts.map(j => Number(j.id)));
-                const set1 = new Set(ket1Opts);
-                const set2 = new Set(ket2Opts);
-                const set3 = new Set(ket3Opts);
                 this.filter.jurusan_ids = this.filter.jurusan_ids.filter(id => jurSet.has(Number(id)));
-                this.filter.ket1 = this.filter.ket1.filter(v => set1.has(v));
-                this.filter.ket2 = this.filter.ket2.filter(v => set2.has(v));
-                this.filter.ket3 = this.filter.ket3.filter(v => set3.has(v));
             } catch (err) {
                 if (reqId === this.skillReqId) {
                     console.error(err);
@@ -772,37 +702,6 @@ function laporanManager() {
             this.filter.jurusan_ids = this.filter.jurusan_ids.filter(x => Number(x) !== numId);
         },
 
-        filteredSkillList(field, query) {
-            const list = this.skillOptions[field] || [];
-            const q = (query || '').trim().toLowerCase();
-            const matched = q === '' ? list : list.filter(o => o.toLowerCase().includes(q));
-            return matched.slice(0, 100);
-        },
-
-        matchedSkillCount(field, query) {
-            const list = this.skillOptions[field] || [];
-            const q = (query || '').trim().toLowerCase();
-            return q === '' ? list.length : list.filter(o => o.toLowerCase().includes(q)).length;
-        },
-
-        toggleSkill(field, opt) {
-            const arr = this.filter[field];
-            const idx = arr.indexOf(opt);
-            if (idx === -1) {
-                arr.push(opt);
-            } else {
-                arr.splice(idx, 1);
-            }
-        },
-
-        removeSkill(field, opt) {
-            this.filter[field] = this.filter[field].filter(v => v !== opt);
-        },
-
-        clearSkill(field) {
-            this.filter[field] = [];
-        },
-
         get pageButtons() {
             const total = this.meta.last_page || 1;
             const current = this.meta.current_page || 1;
@@ -819,7 +718,39 @@ function laporanManager() {
             return pages;
         },
 
+        handlePenempatanInput() {
+            if (this.draftPenempatan.includes(',')) {
+                this.commitPenempatanDraft();
+            }
+        },
+
+        commitPenempatanDraft() {
+            const raw = String(this.draftPenempatan || '');
+            if (raw.trim() === '') {
+                this.draftPenempatan = '';
+                return;
+            }
+            const parts = raw.split(',').map(s => s.trim()).filter(s => s !== '' && s !== '-');
+            for (const part of parts) {
+                const exists = this.filter.penempatan.some(p => p.toLowerCase() === part.toLowerCase());
+                if (!exists) {
+                    this.filter.penempatan.push(part);
+                }
+            }
+            this.draftPenempatan = '';
+        },
+
+        removePenempatan(idx) {
+            this.filter.penempatan.splice(idx, 1);
+        },
+
+        clearPenempatan() {
+            this.filter.penempatan = [];
+            this.draftPenempatan = '';
+        },
+
         async loadTable(page = 1) {
+            this.commitPenempatanDraft();
             this.loading = true;
             try {
                 const res = await window.sipentakerFetch(endpoints.filter, {
@@ -848,7 +779,10 @@ function laporanManager() {
         },
 
         submitExcel() {
-            this.$refs.excelForm.submit();
+            this.commitPenempatanDraft();
+            this.$nextTick(() => {
+                this.$refs.excelForm.submit();
+            });
         },
 
         async openDetail(id) {
