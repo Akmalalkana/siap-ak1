@@ -28,6 +28,87 @@ window.sipentakerFetch = async (url, options = {}) => {
     return data;
 };
 
+window.siapConfirm = function (options = {}) {
+    window.dispatchEvent(new CustomEvent('siap-dialog-open', {
+        detail: {
+            mode: 'confirm',
+            title: options.title || 'Konfirmasi Penghapusan',
+            message: options.message || 'Apakah Anda yakin ingin melanjutkan tindakan ini?',
+            confirmText: options.confirmText || 'Ya, Hapus',
+            onConfirm: typeof options.onConfirm === 'function' ? options.onConfirm : null,
+        },
+    }));
+};
+
+window.siapConfirmForm = function (formEl, message, title = 'Konfirmasi Hapus Data') {
+    if (!formEl) return;
+    window.siapConfirm({
+        title,
+        message,
+        confirmText: 'Ya, Hapus',
+        onConfirm: () => {
+            HTMLFormElement.prototype.submit.call(formEl);
+        },
+    });
+};
+
+window.siapAlert = function (message, title = 'Informasi Sistem') {
+    window.dispatchEvent(new CustomEvent('siap-dialog-open', {
+        detail: {
+            mode: 'alert',
+            title,
+            message: String(message || 'Terjadi kesalahan pada permintaan.'),
+            confirmText: 'OK',
+            onConfirm: null,
+        },
+    }));
+};
+
+window.siapDialogModal = function () {
+    return {
+        open: false,
+        mode: 'confirm',
+        title: '',
+        message: '',
+        confirmText: 'Ya, Hapus',
+        busy: false,
+        onConfirmCallback: null,
+
+        showDialog(detail = {}) {
+            this.mode = detail.mode || 'confirm';
+            this.title = detail.title || 'Konfirmasi';
+            this.message = detail.message || '';
+            this.confirmText = detail.confirmText || 'Ya, Hapus';
+            this.onConfirmCallback = detail.onConfirm || null;
+            this.busy = false;
+            this.open = true;
+        },
+
+        closeDialog() {
+            if (this.busy) return;
+            this.open = false;
+            this.onConfirmCallback = null;
+        },
+
+        async confirmAction() {
+            if (this.busy) return;
+            const cb = this.onConfirmCallback;
+            if (!cb) {
+                this.open = false;
+                return;
+            }
+            this.busy = true;
+            try {
+                await cb();
+                this.open = false;
+                this.onConfirmCallback = null;
+            } finally {
+                this.busy = false;
+            }
+        },
+    };
+};
+
 window.sipentakerDatePicker = function (config = {}) {
     const monthNames = [
         'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',

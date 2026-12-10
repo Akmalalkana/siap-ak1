@@ -56,7 +56,7 @@
                         <td class="px-4 py-3 text-center">
                             <div class="inline-flex gap-1.5">
                                 <button type="button" @click="openEdit(@js($item))" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 cursor-pointer">Edit</button>
-                                <form method="POST" action="{{ route('jurusan.destroy', $item) }}" onsubmit="return confirm('Hapus jurusan ini?')">
+                                <form method="POST" action="{{ route('jurusan.destroy', $item) }}" @submit.prevent="window.siapConfirmForm($el, 'Hapus jurusan {{ addslashes($item->nama) }} ({{ addslashes($item->pendidikan) }})?', 'Hapus Jurusan')">
                                     @csrf @method('DELETE')
                                     <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 cursor-pointer">Hapus</button>
                                 </form>

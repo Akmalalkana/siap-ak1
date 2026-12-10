@@ -218,8 +218,8 @@
 
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                     <div>
-                        <label class="block text-xs font-semibold text-slate-700 mb-1">NIK *</label>
-                        <input type="text" x-model="form.nik" :disabled="readonly" required class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">NIK * <span class="text-slate-400 font-normal">(16 digit)</span></label>
+                        <input type="text" x-model="form.nik" :disabled="readonly" required maxlength="16" inputmode="numeric" placeholder="16 digit NIK" class="w-full rounded-xl border border-slate-300 px-3 py-2 text-sm disabled:bg-slate-100">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-700 mb-1">Nama Lengkap *</label>
@@ -552,7 +552,7 @@ function pekerjaManager() {
                 this.rows = res.data || [];
                 this.meta = res.meta || this.meta;
             } catch (err) {
-                alert(err.message);
+                window.siapAlert(err.message);
             } finally {
                 this.loading = false;
             }
@@ -652,7 +652,7 @@ function pekerjaManager() {
 
                 this.modalOpen = true;
             } catch (err) {
-                alert(err.message);
+                window.siapAlert(err.message);
             }
         },
 
@@ -811,21 +811,27 @@ function pekerjaManager() {
             }
         },
 
-        async deletePekerja(id, nama) {
-            if (!confirm(`Hapus permanen data pencari kerja "${nama}"?`)) return;
-            try {
-                const res = await window.sipentakerFetch(endpoints.hapus, {
-                    method: 'POST',
-                    body: { id },
-                });
-                this.showToast(res.message || 'Data pencari kerja berhasil dihapus.');
-                const nextPage = (this.rows.length <= 1 && this.meta.current_page > 1)
-                    ? this.meta.current_page - 1
-                    : this.meta.current_page;
-                await this.loadTable(nextPage);
-            } catch (err) {
-                alert(err.message);
-            }
+        deletePekerja(id, nama) {
+            window.siapConfirm({
+                title: 'Hapus Data Pencari Kerja',
+                message: `Hapus permanen data pencari kerja "${nama}"? Tindakan ini tidak dapat dibatalkan.`,
+                confirmText: 'Ya, Hapus',
+                onConfirm: async () => {
+                    try {
+                        const res = await window.sipentakerFetch(endpoints.hapus, {
+                            method: 'POST',
+                            body: { id },
+                        });
+                        this.showToast(res.message || 'Data pencari kerja berhasil dihapus.');
+                        const nextPage = (this.rows.length <= 1 && this.meta.current_page > 1)
+                            ? this.meta.current_page - 1
+                            : this.meta.current_page;
+                        await this.loadTable(nextPage);
+                    } catch (err) {
+                        window.siapAlert(err.message);
+                    }
+                },
+            });
         }
     };
 }

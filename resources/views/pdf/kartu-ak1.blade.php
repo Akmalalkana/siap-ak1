@@ -146,6 +146,8 @@
             <td class="kop-logo">
                 @if (extension_loaded('gd') && file_exists(public_path('img/logo.png')))
                     <img src="{{ public_path('img/logo.png') }}" alt="Logo">
+                @elseif (file_exists(public_path('img/logo.jpg')))
+                    <img src="{{ public_path('img/logo.jpg') }}" alt="Logo">
                 @endif
             </td>
             <td class="kop-text">

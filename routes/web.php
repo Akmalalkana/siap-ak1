@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AuditLogController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\BackupController;
 use App\Http\Controllers\DashboardController;
@@ -70,6 +71,7 @@ Route::middleware('auth')->group(function (): void {
     // Khusus Administrator
     Route::middleware('admin')->prefix('admin')->group(function (): void {
         Route::resource('users', UserController::class)->except(['create', 'show', 'edit']);
+        Route::get('/audit-logs', [AuditLogController::class, 'index'])->name('audit-logs.index');
         Route::get('/backup', [BackupController::class, 'index'])->name('backup.index');
         Route::post('/backup/download', [BackupController::class, 'download'])->name('backup.download');
     });

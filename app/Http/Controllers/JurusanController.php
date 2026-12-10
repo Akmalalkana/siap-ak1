@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Jurusan;
 use App\Models\Pekerja;
 use Illuminate\Database\QueryException;
@@ -52,7 +53,8 @@ class JurusanController extends Controller
             'nama.unique' => 'Jurusan tersebut sudah terdaftar pada jenjang pendidikan ini.',
         ]);
 
-        Jurusan::create($validated);
+        $created = Jurusan::create($validated);
+        AuditLog::record('create', 'jurusan', $created->id, "Menambahkan jurusan: {$created->nama} ({$created->pendidikan})");
 
         return back()->with('status', 'Data jurusan berhasil ditambahkan.');
     }
@@ -81,6 +83,7 @@ class JurusanController extends Controller
         ]);
 
         $jurusan->update($validated);
+        AuditLog::record('update', 'jurusan', $jurusan->id, "Memperbarui jurusan: {$jurusan->nama} ({$jurusan->pendidikan})");
 
         return back()->with('status', 'Data jurusan berhasil diperbarui.');
     }
@@ -130,6 +133,7 @@ class JurusanController extends Controller
                 'nama' => $nama,
                 'ket' => null,
             ]);
+            AuditLog::record('quick_create', 'jurusan', $jurusan->id, "Quick-add jurusan: {$jurusan->nama} ({$jurusan->pendidikan})");
 
             return response()->json([
                 'created' => true,
@@ -169,7 +173,10 @@ class JurusanController extends Controller
             return back()->with('error', 'Jurusan tidak dapat dihapus karena masih digunakan oleh data pencari kerja.');
         }
 
+        $deletedId = $jurusan->id;
+        $detail = "Menghapus jurusan: {$jurusan->nama} ({$jurusan->pendidikan})";
         $jurusan->delete();
+        AuditLog::record('delete', 'jurusan', $deletedId, $detail);
 
         return back()->with('status', 'Data jurusan berhasil dihapus.');
     }

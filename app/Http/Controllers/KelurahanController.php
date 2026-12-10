@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Kabupaten;
 use App\Models\Kecamatan;
 use App\Models\Kelurahan;
@@ -36,7 +37,8 @@ class KelurahanController extends Controller
             'ket' => ['nullable', 'string', 'max:255'],
         ]);
 
-        Kelurahan::create($validated);
+        $created = Kelurahan::create($validated);
+        AuditLog::record('create', 'kelurahan', $created->id, "Menambahkan kelurahan: {$created->nama}");
 
         return back()->with('status', 'Data kelurahan berhasil ditambahkan.');
     }
@@ -51,13 +53,17 @@ class KelurahanController extends Controller
         ]);
 
         $kelurahan->update($validated);
+        AuditLog::record('update', 'kelurahan', $kelurahan->id, "Memperbarui kelurahan: {$kelurahan->nama}");
 
         return back()->with('status', 'Data kelurahan berhasil diperbarui.');
     }
 
     public function destroy(Kelurahan $kelurahan): RedirectResponse
     {
+        $deletedId = $kelurahan->id;
+        $detail = "Menghapus kelurahan: {$kelurahan->nama}";
         $kelurahan->delete();
+        AuditLog::record('delete', 'kelurahan', $deletedId, $detail);
 
         return back()->with('status', 'Data kelurahan berhasil dihapus.');
     }

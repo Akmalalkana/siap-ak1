@@ -13,10 +13,29 @@ class PekerjaRequest extends FormRequest
         return $this->user() !== null;
     }
 
+    protected function prepareForValidation(): void
+    {
+        if ($this->has('nik')) {
+            $this->merge([
+                'nik' => trim((string) $this->input('nik')),
+            ]);
+        }
+    }
+
     public function rules(): array
     {
+        $routePekerja = $this->route('pekerja');
+        $ignoreId = $routePekerja instanceof Pekerja
+            ? (int) $routePekerja->id
+            : ($routePekerja ? (int) $routePekerja : $this->integer('id'));
+
+        $uniqueNikRule = Rule::unique('pekerja', 'nik');
+        if ($ignoreId > 0) {
+            $uniqueNikRule->ignore($ignoreId);
+        }
+
         return [
-            'nik' => ['required', 'string', 'max:100'],
+            'nik' => ['required', 'string', 'digits:16', $uniqueNikRule],
             'nama' => ['required', 'string', 'max:255'],
             'telpon' => ['nullable', 'string', 'max:255'],
             'tempat' => ['nullable', 'string', 'max:255'],
@@ -63,6 +82,8 @@ class PekerjaRequest extends FormRequest
     {
         return [
             'nik.required' => 'NIK wajib diisi.',
+            'nik.digits' => 'NIK harus terdiri dari 16 digit angka.',
+            'nik.unique' => 'NIK tersebut sudah terdaftar pada data pencari kerja lain.',
             'nama.required' => 'Nama lengkap wajib diisi.',
             'kabupaten_id.required' => 'Kabupaten wajib dipilih.',
             'kecamatan_id.required' => 'Kecamatan wajib dipilih.',

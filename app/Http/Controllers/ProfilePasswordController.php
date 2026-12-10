@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -38,6 +39,8 @@ class ProfilePasswordController extends Controller
         $user->update([
             'password' => Hash::make($validated['password']),
         ]);
+
+        AuditLog::record('change_password', 'user', $user->id, 'Memperbarui password akun pribadi');
 
         return back()->with('status', 'Password berhasil diperbarui.');
     }

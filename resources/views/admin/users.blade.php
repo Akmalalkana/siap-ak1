@@ -42,7 +42,7 @@
                             <div class="inline-flex gap-1.5">
                                 <button type="button" @click="openEdit(@js(['id' => $u->id, 'nama' => $u->nama, 'jabatan' => $u->jabatan, 'status' => $u->status->value, 'username' => $u->username]))" class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 text-xs font-semibold hover:bg-emerald-100 cursor-pointer">Edit</button>
                                 @if ($u->id !== auth()->id())
-                                    <form method="POST" action="{{ route('users.destroy', $u) }}" onsubmit="return confirm('Hapus user ini?')">
+                                    <form method="POST" action="{{ route('users.destroy', $u) }}" @submit.prevent="window.siapConfirmForm($el, 'Hapus akun pengguna {{ addslashes($u->nama) }} ({{ addslashes($u->username) }})?', 'Hapus Pengguna')">
                                         @csrf @method('DELETE')
                                         <button type="submit" class="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 text-xs font-semibold hover:bg-rose-100 cursor-pointer">Hapus</button>
                                     </form>

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\PekerjaRequest;
+use App\Models\AuditLog;
 use App\Models\Desa;
 use App\Models\Jurusan;
 use App\Models\Kabupaten;
@@ -114,6 +115,8 @@ class PekerjaController extends Controller
             $pekerja = Pekerja::findOrFail($id);
             $pekerja->update($this->mapToLegacyColumns($request->validated()));
 
+            AuditLog::record('update', 'pekerja', $pekerja->id, "Memperbarui data pekerja: {$pekerja->nama} (NIK: {$pekerja->nik})");
+
             return response()->json([
                 'message' => 'Data pencari kerja berhasil diperbarui.',
                 'data' => $pekerja,
@@ -121,6 +124,8 @@ class PekerjaController extends Controller
         }
 
         $pekerja = $this->createPekerja($request->validated(), $nomorService);
+
+        AuditLog::record('create', 'pekerja', $pekerja->id, "Menambahkan pekerja: {$pekerja->nama} (No: {$pekerja->nomor}, NIK: {$pekerja->nik})");
 
         return response()->json([
             'message' => 'Data pencari kerja berhasil disimpan.',
@@ -131,6 +136,8 @@ class PekerjaController extends Controller
     public function store(PekerjaRequest $request, NomorPendaftaranService $nomorService): JsonResponse|RedirectResponse
     {
         $pekerja = $this->createPekerja($request->validated(), $nomorService);
+
+        AuditLog::record('create', 'pekerja', $pekerja->id, "Menambahkan pekerja: {$pekerja->nama} (No: {$pekerja->nomor}, NIK: {$pekerja->nik})");
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -145,6 +152,8 @@ class PekerjaController extends Controller
     public function update(PekerjaRequest $request, Pekerja $pekerja): JsonResponse|RedirectResponse
     {
         $pekerja->update($this->mapToLegacyColumns($request->validated()));
+
+        AuditLog::record('update', 'pekerja', $pekerja->id, "Memperbarui data pekerja: {$pekerja->nama} (NIK: {$pekerja->nik})");
 
         if ($request->expectsJson()) {
             return response()->json([
@@ -162,14 +171,23 @@ class PekerjaController extends Controller
             'id' => ['required', 'integer', 'exists:pekerja,id'],
         ]);
 
-        Pekerja::whereKey($validated['id'])->delete();
+        $pekerja = Pekerja::findOrFail($validated['id']);
+        $deletedId = $pekerja->id;
+        $detail = "Menghapus pekerja: {$pekerja->nama} (No: {$pekerja->nomor}, NIK: {$pekerja->nik})";
+        $pekerja->delete();
+
+        AuditLog::record('delete', 'pekerja', $deletedId, $detail);
 
         return response()->json(['message' => 'Data pencari kerja berhasil dihapus.']);
     }
 
     public function destroy(Request $request, Pekerja $pekerja): JsonResponse|RedirectResponse
     {
+        $deletedId = $pekerja->id;
+        $detail = "Menghapus pekerja: {$pekerja->nama} (No: {$pekerja->nomor}, NIK: {$pekerja->nik})";
         $pekerja->delete();
+
+        AuditLog::record('delete', 'pekerja', $deletedId, $detail);
 
         if ($request->expectsJson()) {
             return response()->json(['message' => 'Data pencari kerja berhasil dihapus.']);
@@ -182,6 +200,8 @@ class PekerjaController extends Controller
     {
         $pekerja->load(['kabupaten', 'kecamatan', 'kelurahan', 'desa', 'jurusanRef']);
 
+        AuditLog::record('cetak_pdf', 'pekerja', $pekerja->id, "Mencetak PDF Kartu AK/I: {$pekerja->nama} ({$pekerja->nomor})");
+
         // F4 Paper Size: 215.9mm x 330.2mm = 612pt x 936pt
         $pdf = Pdf::loadView('pdf.kartu-ak1', compact('pekerja'))
             ->setPaper([0, 0, 612, 936], 'portrait');
@@ -192,7 +212,7 @@ class PekerjaController extends Controller
     }
 
     /**
-     * @param array<string, mixed> $validated
+     * @param  array<string, mixed>  $validated
      */
     private function createPekerja(array $validated, NomorPendaftaranService $nomorService): Pekerja
     {
@@ -295,7 +315,7 @@ class PekerjaController extends Controller
     }
 
     /**
-     * @param array<string, mixed> $validated
+     * @param  array<string, mixed>  $validated
      * @return array<string, mixed>
      */
     private function mapToLegacyColumns(array $validated): array

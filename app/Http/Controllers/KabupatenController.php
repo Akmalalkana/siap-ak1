@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Kabupaten;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,8 @@ class KabupatenController extends Controller
             'ket' => ['nullable', 'string', 'max:500'],
         ]);
 
-        Kabupaten::create($validated);
+        $created = Kabupaten::create($validated);
+        AuditLog::record('create', 'kabupaten', $created->id, "Menambahkan kabupaten: {$created->nama}");
 
         return back()->with('status', 'Data kabupaten berhasil ditambahkan.');
     }
@@ -42,6 +44,7 @@ class KabupatenController extends Controller
         ]);
 
         $kabupaten->update($validated);
+        AuditLog::record('update', 'kabupaten', $kabupaten->id, "Memperbarui kabupaten: {$kabupaten->nama}");
 
         return back()->with('status', 'Data kabupaten berhasil diperbarui.');
     }
@@ -52,7 +55,10 @@ class KabupatenController extends Controller
             return back()->with('error', 'Kabupaten tidak dapat dihapus karena masih memiliki data kecamatan.');
         }
 
+        $deletedId = $kabupaten->id;
+        $detail = "Menghapus kabupaten: {$kabupaten->nama}";
         $kabupaten->delete();
+        AuditLog::record('delete', 'kabupaten', $deletedId, $detail);
 
         return back()->with('status', 'Data kabupaten berhasil dihapus.');
     }

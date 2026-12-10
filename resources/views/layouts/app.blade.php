@@ -6,16 +6,13 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <link rel="icon" href="{{ asset('img/logo.png') }}">
     <title>@yield('title', 'Dashboard') — SIAP-AK1</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="{{ asset('js/pickers.js') }}"></script>
     @if (file_exists(public_path('build/manifest.json')) || file_exists(public_path('hot')))
         @vite(['resources/css/app.css', 'resources/js/app.js'])
     @else
-        <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
-        <script src="{{ asset('js/pickers.js') }}"></script>
-        <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
-        <style>[x-cloak]{display:none!important;} body{font-family:'Plus Jakarta Sans',ui-sans-serif,system-ui,sans-serif;}</style>
+        <script src="{{ asset('vendor/tailwindcss-browser.js') }}"></script>
+        <script defer src="{{ asset('vendor/alpine.min.js') }}"></script>
+        <style>[x-cloak]{display:none!important;} body{font-family:'Plus Jakarta Sans','Segoe UI',Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;}</style>
     @endif
     @stack('head')
 </head>
@@ -92,6 +89,12 @@
                        class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium transition {{ request()->routeIs('users.*') ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
                         <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
                         <span>Kelola User</span>
+                    </a>
+
+                    <a href="{{ route('audit-logs.index') }}"
+                       class="flex items-center gap-3 px-3 py-2.5 rounded-lg font-medium transition {{ request()->routeIs('audit-logs.*') ? 'bg-blue-600 text-white shadow-xs' : 'text-slate-300 hover:bg-slate-800 hover:text-white' }}">
+                        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+                        <span>Riwayat Aktivitas</span>
                     </a>
 
                     <a href="{{ route('backup.index') }}"
@@ -187,6 +190,44 @@
                 <span>&copy; {{ date('Y') }} <strong>Disnakertrans Kabupaten Kotabaru</strong>. All rights reserved.</span>
                 <span>SIAP-AK1 &mdash; Sistem Aplikasi Pelayanan Kartu AK/I</span>
             </footer>
+        </div>
+    </div>
+
+    {{-- Global Modern Confirmation & Notification Modal (Locked: Close Only via X or Batal) --}}
+    <div x-data="window.siapDialogModal()"
+         @siap-dialog-open.window="showDialog($event.detail)"
+         x-show="open"
+         x-cloak
+         class="fixed inset-0 z-[70] bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl overflow-hidden border border-slate-200/80">
+            <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+                <div class="flex items-center gap-2.5">
+                    <span :class="mode === 'confirm' ? 'bg-rose-100 text-rose-600' : 'bg-amber-100 text-amber-600'"
+                          class="h-8 w-8 rounded-full flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m0 3.75h.008v.008H12v-.008zm9.303-3.376c.866 1.5-.217 3.374-1.948 3.374H4.645c-1.73 0-2.813-1.874-1.948-3.374L10.052 3.378c.866-1.5 3.032-1.5 3.898 0l7.353 12.746z"/>
+                        </svg>
+                    </span>
+                    <h3 class="text-sm font-bold text-slate-900" x-text="title"></h3>
+                </div>
+                <button type="button" @click="closeDialog()" :disabled="busy"
+                        class="text-slate-400 hover:text-slate-700 font-bold text-xl leading-none cursor-pointer">&times;</button>
+            </div>
+
+            <div class="p-5">
+                <p class="text-sm text-slate-600 leading-relaxed" x-text="message"></p>
+
+                <div class="flex justify-end gap-2 pt-5">
+                    <button type="button" @click="closeDialog()" :disabled="busy"
+                            class="px-4 py-2 rounded-xl border border-slate-300 bg-white hover:bg-slate-50 text-sm font-semibold text-slate-700 cursor-pointer">
+                        Batal
+                    </button>
+                    <button type="button" x-show="mode === 'confirm'" @click="confirmAction()" :disabled="busy"
+                            class="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold shadow-xs disabled:opacity-60 cursor-pointer">
+                        <span x-text="busy ? 'Memproses...' : confirmText"></span>
+                    </button>
+                </div>
+            </div>
         </div>
     </div>
 

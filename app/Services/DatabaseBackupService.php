@@ -54,7 +54,7 @@ class DatabaseBackupService
 
     public function streamSqlDownload(): StreamedResponse
     {
-        $filename = 'siap_ak1_backup_' . now()->format('Y-m-d_His') . '.sql';
+        $filename = 'siap_ak1_backup_'.now()->format('Y-m-d_His').'.sql';
 
         return response()->streamDownload(function (): void {
             $connection = DB::connection();
@@ -72,7 +72,7 @@ class DatabaseBackupService
             fwrite($out, "-- Sistem Aplikasi Pelayanan Kartu AK/I\n");
             fwrite($out, "-- Dinas Ketenagakerjaan dan Transmigrasi Kabupaten Kotabaru\n");
             fwrite($out, "-- Database      : `{$dbName}`\n");
-            fwrite($out, '-- Tanggal Unduh : ' . now()->format('Y-m-d H:i:s') . "\n");
+            fwrite($out, '-- Tanggal Unduh : '.now()->format('Y-m-d H:i:s')."\n");
             fwrite($out, "-- ==============================================================================\n\n");
 
             if ($driver === 'mysql' || $driver === 'mariadb') {
@@ -114,16 +114,16 @@ class DatabaseBackupService
                         return $pdo->quote((string) $val);
                     }, array_values($arr));
 
-                    $batch[] = '(' . implode(', ', $values) . ')';
+                    $batch[] = '('.implode(', ', $values).')';
 
                     if (count($batch) >= 100) {
-                        fwrite($out, "INSERT INTO `{$table}` ({$columnsSql}) VALUES\n" . implode(",\n", $batch) . ";\n");
+                        fwrite($out, "INSERT INTO `{$table}` ({$columnsSql}) VALUES\n".implode(",\n", $batch).";\n");
                         $batch = [];
                     }
                 }
 
                 if ($batch !== []) {
-                    fwrite($out, "INSERT INTO `{$table}` ({$columnsSql}) VALUES\n" . implode(",\n", $batch) . ";\n");
+                    fwrite($out, "INSERT INTO `{$table}` ({$columnsSql}) VALUES\n".implode(",\n", $batch).";\n");
                 }
 
                 fwrite($out, "\n");

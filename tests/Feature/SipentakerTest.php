@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Enums\UserRole;
+use App\Models\AuditLog;
 use App\Models\Desa;
 use App\Models\Jurusan;
 use App\Models\Kabupaten;
@@ -27,7 +28,8 @@ class SipentakerTest extends TestCase
         $this->get('/login')
             ->assertOk()
             ->assertSee('SIAP-AK1')
-            ->assertSee('Sistem Aplikasi Pelayanan Kartu AK/I');
+            ->assertSee('Sistem Aplikasi Pelayanan Kartu AK/I')
+            ->assertSee('Lihat password');
     }
 
     public function test_user_can_login_and_legacy_md5_password_auto_upgrades(): void
@@ -344,12 +346,21 @@ class SipentakerTest extends TestCase
         $this->assertCount(2, $laporanAjaxPage2->json('data'));
         $this->assertEquals(12, $laporanAjaxPage2->json('meta.total'));
 
+        // Verify Laporan "Semua Waktu" (jenis = semua) includes older records (13 total) & exports cleanly
+        $laporanPage1->assertSee('Semua Waktu');
+        $laporanSemua = $this->actingAs($admin)->postJson('/laporan/filter', [
+            'jenis' => 'semua',
+            'page' => 1,
+        ])->assertOk();
+        $this->assertEquals(13, $laporanSemua->json('meta.total'));
+        $this->actingAs($admin)->post('/laporan/export-excel', ['jenis' => 'semua'])->assertOk();
+
         // AJAX POST hapus
         $this->actingAs($admin)->postJson('/pekerja/hapus', ['id' => $createdId])->assertOk();
         $this->assertDatabaseMissing('pekerja', ['id' => $createdId]);
     }
 
-    public function test_laporan_keterampilan_options_filtered_by_pendidikan_and_multiselect_comma_safe(): void
+    public function test_laporan_keterampilan_plain_input_cross_checks_all_skill_columns_with_like(): void
     {
         $admin = User::factory()->admin()->create();
         $kab = Kabupaten::create(['nama' => 'Kotabaru']);
@@ -392,48 +403,196 @@ class SipentakerTest extends TestCase
             'jk' => 'Laki-laki',
             'pendidikan' => 'S1',
             'keterampilan1' => 'WEB DEVELOPMENT LARAVEL',
-            'keterampilan2' => 'DATA ANALYST',
+            'keterampilan2' => 'DATA ANALYST & EXCEL',
             'keterampilan3' => 'MANAJEMEN PROYEK',
             'id_kabupaten' => $kab->id,
             'id_kecamatan' => $kec->id,
         ]);
 
-        // 1. Empty pendidikan returns empty options
-        $this->actingAs($admin)
-            ->postJson('/laporan/keterampilan-options', ['pendidikan' => []])
-            ->assertOk()
-            ->assertExactJson(['jurusans' => [], 'ket1' => [], 'ket2' => [], 'ket3' => []]);
-
-        // 2. Selecting SMA returns only trimmed non-empty SMA skills (not S1 skills, not '-')
-        $smaOpts = $this->actingAs($admin)
-            ->postJson('/laporan/keterampilan-options', ['pendidikan' => ['SMA']])
-            ->assertOk();
-        $this->assertEquals(['MS. WORD, EXCEL, POWERPOINT', 'OPERATOR EXCAVATOR'], $smaOpts->json('ket1'));
-        $this->assertEquals(['DRIVER DUMP TRUCK'], $smaOpts->json('ket2'));
-        $this->assertEquals(['BAHASA INGGRIS'], $smaOpts->json('ket3'));
-
-        // 3. Multi-select ket1 filter handles comma-containing strings & trimmed database rows
-        $filtered = $this->actingAs($admin)
+        // 1. Typing only in ket1 searches across keterampilan1, keterampilan2, and keterampilan3 via LIKE
+        $onlyKet1 = $this->actingAs($admin)
             ->postJson('/laporan/filter', [
                 'jenis' => 'tanggal',
                 'tgl_awal' => now()->format('Y-m-d'),
                 'tgl_akhir' => now()->format('Y-m-d'),
-                'pendidikan' => ['SMA', 'S1'],
-                'ket1' => ['MS. WORD, EXCEL, POWERPOINT', 'OPERATOR EXCAVATOR'],
+                'ket1' => 'INGGRIS',
             ])
             ->assertOk();
-        $this->assertEquals(2, $filtered->json('meta.total'));
+        $this->assertEquals(1, $onlyKet1->json('meta.total'));
+        $this->assertEquals('Pekerja SMA Dua', $onlyKet1->json('data.0.nama'));
 
-        // 4. POST Excel export with array ket1[] containing commas succeeds cleanly
+        // 2. Typing only in ket2 or ket3 also searches across all 3 keterampilan columns via LIKE
+        $onlyKet2 = $this->actingAs($admin)
+            ->postJson('/laporan/filter', [
+                'jenis' => 'tanggal',
+                'tgl_awal' => now()->format('Y-m-d'),
+                'tgl_akhir' => now()->format('Y-m-d'),
+                'ket2' => 'EXCAVATOR',
+            ])
+            ->assertOk();
+        $this->assertEquals(1, $onlyKet2->json('meta.total'));
+        $this->assertEquals('Pekerja SMA Satu', $onlyKet2->json('data.0.nama'));
+
+        $onlyKet3 = $this->actingAs($admin)
+            ->postJson('/laporan/filter', [
+                'jenis' => 'tanggal',
+                'tgl_awal' => now()->format('Y-m-d'),
+                'tgl_akhir' => now()->format('Y-m-d'),
+                'ket3' => 'EXCEL',
+            ])
+            ->assertOk();
+        $this->assertEquals(2, $onlyKet3->json('meta.total'));
+
+        // 3. Filling ket1 AND ket2 uses OR between inputs while still cross-checking all 3 columns
+        $orTwoSkills = $this->actingAs($admin)
+            ->postJson('/laporan/filter', [
+                'jenis' => 'tanggal',
+                'tgl_awal' => now()->format('Y-m-d'),
+                'tgl_akhir' => now()->format('Y-m-d'),
+                'ket1' => 'INGGRIS',
+                'ket2' => 'EXCAVATOR',
+            ])
+            ->assertOk();
+        $this->assertEquals(2, $orTwoSkills->json('meta.total'));
+
+        // 4. Filling ket1, ket2, and ket3 uses OR across inputs, and stays AND-scoped with other filters (e.g. pendidikan)
+        $orThreeSkills = $this->actingAs($admin)
+            ->postJson('/laporan/filter', [
+                'jenis' => 'tanggal',
+                'tgl_awal' => now()->format('Y-m-d'),
+                'tgl_akhir' => now()->format('Y-m-d'),
+                'ket1' => 'EXCAVATOR',
+                'ket2' => 'INGGRIS',
+                'ket3' => 'LARAVEL',
+            ])
+            ->assertOk();
+        $this->assertEquals(3, $orThreeSkills->json('meta.total'));
+
+        $orScopedWithPendidikan = $this->actingAs($admin)
+            ->postJson('/laporan/filter', [
+                'jenis' => 'tanggal',
+                'tgl_awal' => now()->format('Y-m-d'),
+                'tgl_akhir' => now()->format('Y-m-d'),
+                'pendidikan' => ['SMA'],
+                'ket1' => 'INGGRIS',
+                'ket2' => 'LARAVEL',
+            ])
+            ->assertOk();
+        $this->assertEquals(1, $orScopedWithPendidikan->json('meta.total'));
+        $this->assertEquals('Pekerja SMA Dua', $orScopedWithPendidikan->json('data.0.nama'));
+
+        // 5. POST Excel export uses the same plain string cross-column LIKE filter
         $this->actingAs($admin)
             ->post('/laporan/export-excel', [
                 'jenis' => 'tanggal',
                 'tgl_awal' => now()->format('Y-m-d'),
                 'tgl_akhir' => now()->format('Y-m-d'),
-                'pendidikan' => ['SMA'],
-                'ket1' => ['MS. WORD, EXCEL, POWERPOINT'],
+                'ket1' => 'INGGRIS',
+                'ket2' => 'EXCEL',
             ])
             ->assertOk();
+
+        // 5b. Penempatan multi-keyword OR + LIKE filter (supports array[] or comma-separated string)
+        Pekerja::where('nik', '6302000000000101')->update(['penempatan' => 'Dalam Negeri (Kotabaru)']);
+        Pekerja::where('nik', '6302000000000102')->update(['penempatan' => 'Luar Daerah (Kalimantan Timur)']);
+        Pekerja::where('nik', '6302000000000103')->update(['penempatan' => 'Pulau Jawa / Jakarta']);
+
+        $penSingle = $this->actingAs($admin)->postJson('/laporan/filter', [
+            'jenis' => 'tanggal',
+            'tgl_awal' => now()->format('Y-m-d'),
+            'tgl_akhir' => now()->format('Y-m-d'),
+            'penempatan' => 'kotabaru',
+        ])->assertOk();
+        $this->assertEquals(1, $penSingle->json('meta.total'));
+
+        $penMultiOr = $this->actingAs($admin)->postJson('/laporan/filter', [
+            'jenis' => 'tanggal',
+            'tgl_awal' => now()->format('Y-m-d'),
+            'tgl_akhir' => now()->format('Y-m-d'),
+            'penempatan' => ['Kotabaru', 'Jawa'],
+        ])->assertOk();
+        $this->assertEquals(2, $penMultiOr->json('meta.total'));
+
+        $penScopedAnd = $this->actingAs($admin)->postJson('/laporan/filter', [
+            'jenis' => 'tanggal',
+            'tgl_awal' => now()->format('Y-m-d'),
+            'tgl_akhir' => now()->format('Y-m-d'),
+            'pendidikan' => ['SMA'],
+            'penempatan' => ['Kotabaru', 'Jawa'],
+        ])->assertOk();
+        $this->assertEquals(1, $penScopedAnd->json('meta.total'));
+        $this->assertEquals('Pekerja SMA Satu', $penScopedAnd->json('data.0.nama'));
+
+        $this->actingAs($admin)->post('/laporan/export-excel', [
+            'jenis' => 'tanggal',
+            'tgl_awal' => now()->format('Y-m-d'),
+            'tgl_akhir' => now()->format('Y-m-d'),
+            'penempatan' => ['Kotabaru', 'Jawa'],
+        ])->assertOk();
+
+        // 5c. Checkbox "Semua Keterampilan" (unchecked by default; when true requires at least one non-empty skill column)
+        Pekerja::create([
+            'nomor' => '500.15.8/071226/0004',
+            'tanggal' => $today,
+            'nik' => '6302000000000104',
+            'nama' => 'Pekerja Tanpa Keterampilan',
+            'jk' => 'Laki-laki',
+            'pendidikan' => 'SMA',
+            'keterampilan1' => null,
+            'keterampilan2' => '',
+            'keterampilan3' => '-',
+            'id_kabupaten' => $kab->id,
+            'id_kecamatan' => $kec->id,
+        ]);
+
+        Pekerja::create([
+            'nomor' => '500.15.8/071226/0005',
+            'tanggal' => $today,
+            'nik' => '6302000000000105',
+            'nama' => 'Pekerja Hanya Ket3',
+            'jk' => 'Perempuan',
+            'pendidikan' => 'SMA',
+            'keterampilan1' => null,
+            'keterampilan2' => null,
+            'keterampilan3' => 'MENJAHIT',
+            'id_kabupaten' => $kab->id,
+            'id_kecamatan' => $kec->id,
+        ]);
+
+        $laporanView = $this->actingAs($admin)->get('/laporan')->assertOk();
+        $laporanView->assertSee('Semua Keterampilan');
+        $this->assertFalse($laporanView->viewData('filters')['semua_keterampilan']);
+
+        $allSkillsRes = $this->actingAs($admin)->postJson('/laporan/filter', [
+            'jenis' => 'tanggal',
+            'tgl_awal' => now()->format('Y-m-d'),
+            'tgl_akhir' => now()->format('Y-m-d'),
+            'semua_keterampilan' => true,
+            'ket1' => 'TIDAK_DIPAKAI',
+        ])->assertOk();
+        $this->assertEquals(4, $allSkillsRes->json('meta.total'));
+        $names = collect($allSkillsRes->json('data'))->pluck('nama')->all();
+        $this->assertNotContains('Pekerja Tanpa Keterampilan', $names);
+        $this->assertContains('Pekerja Hanya Ket3', $names);
+
+        $this->actingAs($admin)->post('/laporan/export-excel', [
+            'jenis' => 'tanggal',
+            'tgl_awal' => now()->format('Y-m-d'),
+            'tgl_akhir' => now()->format('Y-m-d'),
+            'semua_keterampilan' => 1,
+        ])->assertOk();
+
+        // 6. Verify modals do not close on outside click and password forms render eye toggles
+        foreach (['/pekerja', '/laporan', '/admin/users', '/kabupaten', '/kecamatan', '/desa', '/kelurahan', '/jurusan', '/pejabat'] as $path) {
+            $this->actingAs($admin)->get($path)
+                ->assertOk()
+                ->assertDontSee('@click.away="modalOpen = false"', false)
+                ->assertDontSee('@click.away="detailOpen = false"', false);
+        }
+
+        $this->get('/login')->assertDontSee('auth_error');
+        $this->actingAs($admin)->get('/admin/users')->assertOk()->assertSee('Lihat password');
+        $this->actingAs($admin)->get('/profile/password')->assertOk()->assertSee('Lihat password');
     }
 
     public function test_master_jurusan_crud_validation_and_laporan_jurusan_filter(): void
@@ -557,5 +716,231 @@ class SipentakerTest extends TestCase
             'pendidikan' => 'SMK',
             'nama' => '  teknik alat   berat ',
         ])->assertSessionHasErrors('nama');
+    }
+
+    public function test_excel_export_merges_headers_sets_compact_no_width_borders_and_wraptext(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $kab = Kabupaten::create(['nama' => 'Kotabaru']);
+        $kec = Kecamatan::create(['id_kabupaten' => $kab->id, 'nama' => 'Pulau Laut Utara']);
+        $jur = Jurusan::create(['pendidikan' => 'S1', 'nama' => 'TEKNIK INFORMATIKA DAN KOMPUTER TERAPAN']);
+
+        Pekerja::create([
+            'nomor' => '500.15.8/081226/2475',
+            'tanggal' => now()->format('Y-m-d H:i:s'),
+            'nik' => '6302171201010002',
+            'nama' => 'Syarif Januardillah Al-Muhtabiy',
+            'tempat' => 'Kotabaru',
+            'tl' => '2001-01-12',
+            'jk' => 'Laki-laki',
+            'status' => 'Belum Kawin',
+            'agama' => 'Islam',
+            'id_kabupaten' => $kab->id,
+            'id_kecamatan' => $kec->id,
+            'alamat' => "Jl. Veteran KM 5 <Komp. Permai> & Blok C No. 12\nRT 004 RW 002 Kelurahan Kotabaru Tengah",
+            'pendidikan' => 'S1',
+            'id_jurusan' => $jur->id,
+            'tahun_lulus' => '2024',
+            'keterampilan1' => 'MICROSOFT OFFICE (WORD, EXCEL, POWERPOINT) DAN DESAIN GRAFIS',
+            'keterampilan2' => '',
+            'telpon' => '081234567890',
+            'penempatan' => 'Dalam Negeri',
+            'jabatan' => 'Staff Administrasi & IT Support',
+        ]);
+
+        $response = $this->actingAs($admin)->post('/laporan/export-excel', [
+            'jenis' => 'tanggal',
+            'tgl_awal' => now()->format('Y-m-d'),
+            'tgl_akhir' => now()->format('Y-m-d'),
+        ]);
+
+        $response->assertOk();
+        $entries = $this->extractZipEntries((string) $response->getContent());
+
+        $this->assertArrayHasKey('xl/worksheets/sheet1.xml', $entries);
+        $this->assertArrayHasKey('xl/styles.xml', $entries);
+        $this->assertArrayHasKey('xl/sharedStrings.xml', $entries);
+
+        $sheetXml = $entries['xl/worksheets/sheet1.xml'];
+        $stylesXml = $entries['xl/styles.xml'];
+        $sharedStringsXml = $entries['xl/sharedStrings.xml'];
+
+        // 1. Report headers merged across A..W so they never force Column A ("No") width
+        $this->assertStringContainsString('<mergeCell ref="A1:W1"/>', $sheetXml);
+        $this->assertStringContainsString('<mergeCell ref="A2:W2"/>', $sheetXml);
+        $this->assertStringContainsString('<mergeCell ref="A3:W3"/>', $sheetXml);
+
+        // 2. Column A ("No") has compact width (5), while long text columns are capped (<= 38) so wrapText wraps neatly
+        $this->assertStringContainsString('<col min="1" max="1" width="5" customWidth="1" />', $sheetXml);
+        $this->assertStringContainsString('<col min="14" max="14" width="38" customWidth="1" />', $sheetXml);
+
+        // 3. All-border thin style and wrapText="1" exist in styles.xml
+        $this->assertStringContainsString('<left style="thin">', $stylesXml);
+        $this->assertStringContainsString('<right style="thin">', $stylesXml);
+        $this->assertStringContainsString('<top style="thin">', $stylesXml);
+        $this->assertStringContainsString('<bottom style="thin">', $stylesXml);
+        $this->assertStringContainsString('wrapText="1"', $stylesXml);
+
+        // 4. Raw 16-digit NIK, leading-zero Telpon, and special XML chars (<, >, &) preserved cleanly
+        $this->assertStringContainsString('6302171201010002', $sharedStringsXml);
+        $this->assertStringContainsString('081234567890', $sharedStringsXml);
+        $this->assertStringContainsString('&lt;Komp. Permai&gt; &amp; Blok C', $sharedStringsXml);
+
+        // 5. XML validity check on all generated XML parts
+        foreach ($entries as $name => $content) {
+            if (str_ends_with($name, '.xml') || str_ends_with($name, '.rels')) {
+                $dom = new \DOMDocument;
+                $this->assertTrue($dom->loadXML($content), "Invalid XML in {$name}");
+            }
+        }
+    }
+
+    public function test_nik_validation_offline_assets_pdf_logo_reset_confirm_modal_and_audit_log(): void
+    {
+        $admin = User::factory()->admin()->create(['username' => 'admin_audit']);
+        $pegawai = User::factory()->create(['status' => UserRole::Pegawai, 'username' => 'pegawai_audit']);
+        $kab = Kabupaten::create(['nama' => 'Kotabaru']);
+        $kec = Kecamatan::create(['id_kabupaten' => $kab->id, 'nama' => 'Pulau Laut Utara']);
+
+        // 1. Offline-ready local assets on Guest & App layouts (no external CDN dependency)
+        $this->get('/login')
+            ->assertOk()
+            ->assertSee('vendor/tailwindcss-browser.js')
+            ->assertSee('vendor/alpine.min.js')
+            ->assertDontSee('cdn.jsdelivr.net')
+            ->assertDontSee('fonts.googleapis.com');
+
+        $this->actingAs($admin)->get('/dashboard')
+            ->assertOk()
+            ->assertSee('vendor/tailwindcss-browser.js')
+            ->assertSee('vendor/alpine.min.js')
+            ->assertDontSee('cdn.jsdelivr.net')
+            ->assertDontSee('fonts.googleapis.com')
+            ->assertSee('siapDialogModal');
+
+        // 2. 16-digit numeric NIK & duplicate NIK validation
+        $this->actingAs($admin)->postJson('/pekerja/simpan', [
+            'nik' => '12345',
+            'nama' => 'NIK Pendek',
+            'jenis_kelamin' => 'Laki-laki',
+            'kabupaten_id' => $kab->id,
+            'kecamatan_id' => $kec->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('nik');
+
+        $this->actingAs($admin)->postJson('/pekerja/simpan', [
+            'nik' => '630201010199ABCD',
+            'nama' => 'NIK Huruf',
+            'jenis_kelamin' => 'Laki-laki',
+            'kabupaten_id' => $kab->id,
+            'kecamatan_id' => $kec->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('nik');
+
+        $firstRes = $this->actingAs($admin)->postJson('/pekerja/simpan', [
+            'nik' => '6302010101997771',
+            'nama' => 'Pendaftar Pertama',
+            'jenis_kelamin' => 'Laki-laki',
+            'kabupaten_id' => $kab->id,
+            'kecamatan_id' => $kec->id,
+        ])->assertCreated();
+        $firstId = (int) $firstRes->json('data.id');
+
+        // Duplicate NIK rejected for a new record
+        $this->actingAs($admin)->postJson('/pekerja/simpan', [
+            'nik' => '6302010101997771',
+            'nama' => 'Pendaftar Duplikat',
+            'jenis_kelamin' => 'Perempuan',
+            'kabupaten_id' => $kab->id,
+            'kecamatan_id' => $kec->id,
+        ])->assertUnprocessable()->assertJsonValidationErrors('nik');
+
+        // Updating the same record with its own NIK succeeds
+        $this->actingAs($admin)->postJson('/pekerja/simpan', [
+            'id' => $firstId,
+            'nik' => '6302010101997771',
+            'nama' => 'Pendaftar Pertama Diperbarui',
+            'jenis_kelamin' => 'Laki-laki',
+            'kabupaten_id' => $kab->id,
+            'kecamatan_id' => $kec->id,
+        ])->assertOk();
+
+        // 3. PDF Kartu AK/I embeds logo image object even when ext-gd is disabled
+        $pdfRes = $this->actingAs($admin)->get("/pekerja/{$firstId}/cetak-kartu");
+        $pdfRes->assertOk();
+        $pdfBinary = (string) $pdfRes->getContent();
+        $this->assertStringContainsString('/Subtype /Image', $pdfBinary);
+
+        // 4. Laporan Reset button & zero native confirm()/alert() across views
+        $this->actingAs($admin)->get('/laporan')
+            ->assertOk()
+            ->assertSee('resetFilter()')
+            ->assertDontSee('alert(');
+
+        foreach (['/pekerja', '/admin/users', '/kabupaten', '/kecamatan', '/desa', '/kelurahan', '/jurusan', '/pejabat'] as $routePath) {
+            $this->actingAs($admin)->get($routePath)
+                ->assertOk()
+                ->assertDontSee('onsubmit="return confirm', false)
+                ->assertDontSee('alert(');
+        }
+
+        // 5. Delete worker & verify AuditLog records + Admin RBAC on /admin/audit-logs
+        $this->actingAs($admin)->postJson('/pekerja/hapus', ['id' => $firstId])->assertOk();
+
+        $this->assertDatabaseHas('audit_log', [
+            'action' => 'create',
+            'entity' => 'pekerja',
+            'entity_id' => $firstId,
+            'username' => 'admin_audit',
+        ]);
+        $this->assertDatabaseHas('audit_log', [
+            'action' => 'update',
+            'entity' => 'pekerja',
+            'entity_id' => $firstId,
+        ]);
+        $this->assertDatabaseHas('audit_log', [
+            'action' => 'cetak_pdf',
+            'entity' => 'pekerja',
+            'entity_id' => $firstId,
+        ]);
+        $this->assertDatabaseHas('audit_log', [
+            'action' => 'delete',
+            'entity' => 'pekerja',
+            'entity_id' => $firstId,
+        ]);
+        $this->assertTrue(AuditLog::query()->count() >= 4);
+
+        $this->actingAs($pegawai)->get('/admin/audit-logs')->assertForbidden();
+        $this->actingAs($admin)->get('/admin/audit-logs')
+            ->assertOk()
+            ->assertSee('Riwayat Aktivitas')
+            ->assertSee('Pendaftar Pertama');
+    }
+
+    /**
+     * Pure-PHP ZIP reader so tests run even without ext-zip enabled.
+     *
+     * @return array<string, string>
+     */
+    private function extractZipEntries(string $binary): array
+    {
+        $entries = [];
+        $offset = 0;
+        $len = strlen($binary);
+
+        while ($offset + 30 <= $len) {
+            $sig = substr($binary, $offset, 4);
+            if ($sig !== "\x50\x4b\x03\x04") {
+                break;
+            }
+
+            $header = unpack('vver/vflag/vmethod/Vtime/Vcrc/VcompSize/VuncompSize/vnameLen/vextraLen', substr($binary, $offset + 4, 26));
+            $name = substr($binary, $offset + 30, $header['nameLen']);
+            $dataOffset = $offset + 30 + $header['nameLen'] + $header['extraLen'];
+            $rawData = substr($binary, $dataOffset, $header['compSize']);
+
+            $entries[$name] = $header['method'] === 8 ? (string) gzinflate($rawData) : $rawData;
+            $offset = $dataOffset + $header['compSize'];
+        }
+
+        return $entries;
     }
 }

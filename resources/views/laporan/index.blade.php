@@ -273,8 +273,8 @@
                     </div>
                 </div>
 
-                {{-- Baris 5: Tombol Filter (col-2) | Tombol Excel (col-2) --}}
-                <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-12 gap-x-4 gap-y-2 pt-1">
+                {{-- Baris 5: Tombol Filter (col-2) | Tombol Excel (col-2) | Tombol Reset (col-2) --}}
+                <div class="grid grid-cols-1 sm:grid-cols-3 md:grid-cols-12 gap-x-4 gap-y-2 pt-1">
                     <div class="md:col-span-2">
                         <button type="submit" :disabled="loading"
                                 class="w-full h-[38px] inline-flex items-center justify-center gap-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[13.5px] font-semibold shadow-xs transition disabled:opacity-60 cursor-pointer">
@@ -287,6 +287,13 @@
                                 class="w-full h-[38px] inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[13.5px] font-semibold shadow-xs transition cursor-pointer">
                             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
                             <span>Excel</span>
+                        </button>
+                    </div>
+                    <div class="md:col-span-2">
+                        <button type="button" @click="resetFilter()" :disabled="loading"
+                                class="w-full h-[38px] inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 text-[13.5px] font-semibold shadow-2xs transition disabled:opacity-60 cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+                            <span>Reset</span>
                         </button>
                     </div>
                 </div>
@@ -573,6 +580,8 @@ function laporanManager() {
         detail: @js(route('pekerja.detail')),
     };
     const initial = @js($initialPayload);
+    const todayIso = @js(now()->format('Y-m-d'));
+    const currentYm = @js(now()->format('Y-m'));
     const kecamatansList = @js($kecamatans->map(fn ($k) => ['id' => $k->id, 'nama' => $k->nama])->values());
     const pendidikanOptions = @js(\App\Models\Pekerja::PENDIDIKAN_OPTIONS);
 
@@ -785,13 +794,33 @@ function laporanManager() {
                 this.rows = res.data || [];
                 this.meta = res.meta || this.meta;
             } catch (err) {
-                alert(err.message);
+                window.siapAlert(err.message);
             } finally {
                 this.loading = false;
             }
         },
 
         async applyFilter() {
+            await this.loadTable(1);
+        },
+
+        async resetFilter() {
+            this.filter.jenis = 'tanggal';
+            this.filter.tgl_awal = todayIso;
+            this.filter.tgl_akhir = todayIso;
+            this.filter.bulan = currentYm;
+            this.filter.kecamatan_id = '0';
+            this.filter.pendidikan = [];
+            this.filter.jurusan_ids = [];
+            this.filter.jk = '';
+            this.filter.semua_keterampilan = false;
+            this.filter.ket1 = '';
+            this.filter.ket2 = '';
+            this.filter.ket3 = '';
+            this.filter.thn_lulus = '';
+            this.filter.penempatan = [];
+            this.draftPenempatan = '';
+            this.jurusanOptions = [];
             await this.loadTable(1);
         },
 
@@ -816,7 +845,7 @@ function laporanManager() {
                 this.detail = data;
                 this.detailOpen = true;
             } catch (err) {
-                alert(err.message);
+                window.siapAlert(err.message);
             }
         }
     };

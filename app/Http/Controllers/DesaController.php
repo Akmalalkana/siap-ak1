@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Desa;
 use App\Models\Kabupaten;
 use App\Models\Kecamatan;
@@ -36,7 +37,8 @@ class DesaController extends Controller
             'ket' => ['nullable', 'string', 'max:255'],
         ]);
 
-        Desa::create($validated);
+        $created = Desa::create($validated);
+        AuditLog::record('create', 'desa', $created->id, "Menambahkan desa: {$created->nama}");
 
         return back()->with('status', 'Data desa berhasil ditambahkan.');
     }
@@ -51,13 +53,17 @@ class DesaController extends Controller
         ]);
 
         $desa->update($validated);
+        AuditLog::record('update', 'desa', $desa->id, "Memperbarui desa: {$desa->nama}");
 
         return back()->with('status', 'Data desa berhasil diperbarui.');
     }
 
     public function destroy(Desa $desa): RedirectResponse
     {
+        $deletedId = $desa->id;
+        $detail = "Menghapus desa: {$desa->nama}";
         $desa->delete();
+        AuditLog::record('delete', 'desa', $deletedId, $detail);
 
         return back()->with('status', 'Data desa berhasil dihapus.');
     }

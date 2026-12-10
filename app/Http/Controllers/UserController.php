@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Enums\UserRole;
+use App\Models\AuditLog;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -34,10 +35,12 @@ class UserController extends Controller
             'password' => ['required', 'string', 'min:6'],
         ]);
 
-        User::create([
+        $created = User::create([
             ...$validated,
             'password' => Hash::make($validated['password']),
         ]);
+
+        AuditLog::record('create', 'user', $created->id, "Menambahkan user baru: {$created->nama} ({$created->username})");
 
         return back()->with('status', 'Pengguna baru berhasil ditambahkan.');
     }
@@ -65,6 +68,8 @@ class UserController extends Controller
 
         $user->update($data);
 
+        AuditLog::record('update', 'user', $user->id, "Memperbarui data user: {$user->nama} ({$user->username})");
+
         return back()->with('status', 'Data pengguna berhasil diperbarui.');
     }
 
@@ -74,7 +79,11 @@ class UserController extends Controller
             return back()->with('error', 'Tidak dapat menghapus akun Anda sendiri.');
         }
 
+        $deletedId = $user->id;
+        $detail = "Menghapus user: {$user->nama} ({$user->username})";
         $user->delete();
+
+        AuditLog::record('delete', 'user', $deletedId, $detail);
 
         return back()->with('status', 'Pengguna berhasil dihapus.');
     }

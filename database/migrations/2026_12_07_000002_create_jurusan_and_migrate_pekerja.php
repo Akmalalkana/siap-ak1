@@ -40,7 +40,7 @@ return new class extends Migration
                     continue;
                 }
 
-                $key = mb_strtoupper($pend) . '||' . mb_strtoupper($jur);
+                $key = mb_strtoupper($pend).'||'.mb_strtoupper($jur);
                 if (isset($seen[$key])) {
                     $jurusanId = $seen[$key];
                 } else {

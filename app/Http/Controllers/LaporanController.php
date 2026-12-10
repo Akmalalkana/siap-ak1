@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Jurusan;
 use App\Models\Kecamatan;
 use App\Models\Pekerja;
@@ -229,6 +230,7 @@ class LaporanController extends Controller
         }
 
         $filename = 'Laporan_Pekerja_'.now()->format('dMY').'.xlsx';
+        AuditLog::record('export_excel', 'laporan', null, 'Mengekspor Excel Laporan Pekerja ('.count($rows).' data)');
 
         return response((string) $xlsx, 200, [
             'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

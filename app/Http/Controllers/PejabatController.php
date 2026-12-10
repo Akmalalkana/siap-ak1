@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Pejabat;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +32,8 @@ class PejabatController extends Controller
             'status' => ['required', 'in:0,1'],
         ]);
 
-        Pejabat::create($validated);
+        $created = Pejabat::create($validated);
+        AuditLog::record('create', 'pejabat', $created->id, "Menambahkan pejabat: {$created->nama} (NIP: {$created->nip})");
 
         return back()->with('status', 'Data pejabat berhasil ditambahkan.');
     }
@@ -46,13 +48,17 @@ class PejabatController extends Controller
         ]);
 
         $pejabat->update($validated);
+        AuditLog::record('update', 'pejabat', $pejabat->id, "Memperbarui pejabat: {$pejabat->nama} (NIP: {$pejabat->nip})");
 
         return back()->with('status', 'Data pejabat berhasil diperbarui.');
     }
 
     public function destroy(Pejabat $pejabat): RedirectResponse
     {
+        $deletedId = $pejabat->id;
+        $detail = "Menghapus pejabat: {$pejabat->nama} (NIP: {$pejabat->nip})";
         $pejabat->delete();
+        AuditLog::record('delete', 'pejabat', $deletedId, $detail);
 
         return back()->with('status', 'Data pejabat berhasil dihapus.');
     }

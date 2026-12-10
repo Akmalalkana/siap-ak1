@@ -102,7 +102,7 @@ class Pekerja extends Model
         $date = $this->tanggal_lahir_carbon;
         $tgl = $date ? $date->format('d-m-Y') : '-';
 
-        return trim(($this->tempat ?? '') . ', ' . $tgl, ', ');
+        return trim(($this->tempat ?? '').', '.$tgl, ', ');
     }
 
     public function getUmurAttribute(): ?int
@@ -115,16 +115,16 @@ class Pekerja extends Model
         $parts = [trim((string) $this->alamat)];
 
         if ($this->desa?->nama) {
-            $parts[] = 'DS. ' . $this->desa->nama;
+            $parts[] = 'DS. '.$this->desa->nama;
         }
         if ($this->kelurahan?->nama) {
-            $parts[] = 'Kel. ' . $this->kelurahan->nama;
+            $parts[] = 'Kel. '.$this->kelurahan->nama;
         }
         if ($this->kecamatan?->nama) {
-            $parts[] = 'KEC. ' . $this->kecamatan->nama;
+            $parts[] = 'KEC. '.$this->kecamatan->nama;
         }
         if ($this->kabupaten?->nama) {
-            $parts[] = 'KAB. ' . $this->kabupaten->nama;
+            $parts[] = 'KAB. '.$this->kabupaten->nama;
         }
 
         return trim(implode(' ', array_filter($parts)));
@@ -179,6 +179,6 @@ class Pekerja extends Model
             $month = strtoupper($month);
         }
 
-        return $date->format('d') . $separator . $month . $separator . $date->format('Y');
+        return $date->format('d').$separator.$month.$separator.$date->format('Y');
     }
 }
